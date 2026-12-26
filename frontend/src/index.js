@@ -43,7 +43,14 @@ import ScrollToTop from "components/ScrollToTop";
 
 const root = ReactDOM.createRoot(document.getElementById("root"));
 
-const isAdminHost = window.location.hostname === "panel.ghouraf.com";
+// Local dev only: serve the admin panel at localhost:3000/admin. Never true in production builds.
+const isLocalAdmin =
+  process.env.NODE_ENV === "development" &&
+  window.location.hostname === "localhost" &&
+  /^\/admin(\/|$)/.test(window.location.pathname);
+
+const isAdminHost =
+  window.location.hostname === "panel.ghouraf.com" || isLocalAdmin;
 
 root.render(
   <BrowserRouter>
