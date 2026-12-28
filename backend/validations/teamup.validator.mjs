@@ -26,13 +26,13 @@ export const createTeamUpSchema = Joi.object({
   lastName: Joi.string().required(),
   age: Joi.number().integer().min(0).optional(),
 
-  gender: Joi.string().valid(...roomAvailableForType).required(),
+  gender: Joi.string().valid(...roomAvailableForType, "other").required(),
 
-  minAge: Joi.number().integer().min(0).optional(),
-  maxAge: Joi.number().integer().min(0).optional(),
+  minAge: Joi.number().integer().min(0).allow("", null).optional(),
+  maxAge: Joi.number().integer().min(0).allow("", null).optional(),
 
-  occupationPreference: Joi.string().optional(),
-  occupation: Joi.string().optional(),
+  occupationPreference: Joi.string().allow("", null).optional(),
+  occupation: Joi.string().allow("", null).optional(),
 
 smoke: Joi.boolean().allow("", null),
   pets: Joi.boolean().required(),
@@ -43,7 +43,10 @@ petsPreference: Joi.boolean().allow("", null),
 
   // roommatePref: Joi.string().valid(...roomAvailableForType).required(),
 
-  description: Joi.string().allow("").required(),
+  description: Joi.string().trim().required().messages({
+    "string.empty": "Description is required",
+    "any.required": "Description is required",
+  }),
   buddyDescription: Joi.string().allow("").optional(),
 
   photos: Joi.array().items(

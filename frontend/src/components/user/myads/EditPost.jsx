@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import { Country, State, City } from "country-state-city";
 import { FiPlusCircle, FiX } from "react-icons/fi";
 import locales from "locale-codes";
+import { IMAGE_ACCEPT, checkImages, useErrorFocus } from "utils/postForm";
 
 const PROPERTY_TYPES = ["Room", "Apartment"];
 const BUDGET_TYPES = ["Month", "Week"];
@@ -25,7 +26,7 @@ const SPACEWANTED_PROPERTY_TYPES = ["Room", "Apartment"];
 const SPACEWANTED_BUDGET_TYPES = ["Month", "Week"];
 const SPACEWANTED_PERIODS = ["Short term", "Long term"];
 const SPACEWANTED_MOVE_IN_DATES = ["As soon as possible", "In a week time", "In a month time"];
-const SPACEWANTED_GENDERS = ["male", "female"];
+const SPACEWANTED_GENDERS = ["male", "female", "other"];
 const SPACEWANTED_OCCUPATIONS = ["Student", "Professional"];
 const SPACEWANTED_SMOKE_OPTIONS = ["Yes", "No", "Sometimes"];
 const SPACEWANTED_PETS_OPTIONS = ["Yes", "No"];
@@ -44,7 +45,7 @@ const SPACEWANTED_AMENITIES = [
 
 const TEAMUP_BUDGET_TYPES = ["Month", "Week"];
 const TEAMUP_PERIODS = ["Short Term", "Long Term"];
-const TEAMUP_GENDERS = ["any gender", "male", "female"];
+const TEAMUP_GENDERS = ["any gender", "male", "female", "other"];
 const TEAMUP_OCCUPATION_PREFERENCES = ["Student", "Professional"];
 const TEAMUP_AMENITIES = [
   "Sports",
@@ -65,9 +66,19 @@ const TEAMUP_AMENITIES = [
   "Volunteering / Community Work",
 ];
 
+// Kept outside EditPost so inputs are not recreated, and lose focus, on every key press.
+const Field = ({ label, children, error }) => (
+  <div className="flex flex-col space-y-1">
+    <label className="text-sm font-medium text-gray-700">{label}</label>
+    {children}
+    {error && <div className="text-red-500 text-sm mt-1">{error[0]}</div>}
+  </div>
+);
+
 export default function EditPost({ show, onClose, ad, onUpdated }) {
   const [formData, setFormData] = useState({});
   const [errors, setErrors] = useState({});
+  const focusFirstError = useErrorFocus();
   const [photos, setPhotos] = useState([]);
   const [featured, setFeatured] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -256,7 +267,7 @@ export default function EditPost({ show, onClose, ad, onUpdated }) {
     } else if (Number(formData.budget) <= 0) {
       newErrors.budget = ["Budget must be greater than 0"];
     } else if (Number(formData.budget) > 100000) {
-      newErrors.budget = ["Budget cannot exceed 1,00,000"];
+      newErrors.budget = ["Budget cannot exceed 100,000"];
     }
 
     if (!formData.budgetType) {
@@ -309,6 +320,7 @@ export default function EditPost({ show, onClose, ad, onUpdated }) {
 
     console.log("Validation errors:", newErrors);
     setErrors(newErrors);
+    focusFirstError(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -354,7 +366,7 @@ export default function EditPost({ show, onClose, ad, onUpdated }) {
     } else if (Number(formData.budget) <= 0) {
       newErrors.budget = ["Budget must be greater than 0"];
     } else if (Number(formData.budget) > 100000) {
-      newErrors.budget = ["Budget cannot exceed 1,00,000"];
+      newErrors.budget = ["Budget cannot exceed 100,000"];
     }
 
     if (!formData.budgetType) {
@@ -376,7 +388,7 @@ export default function EditPost({ show, onClose, ad, onUpdated }) {
       newErrors.age = ["Age cannot exceed 100"];
     }
     if (!SPACEWANTED_GENDERS.includes(formData.gender)) {
-      newErrors.gender = ["Gender must be either 'male' or 'female'"];
+      newErrors.gender = ["Please select your gender"];
     }
     if (!SPACEWANTED_OCCUPATIONS.includes(formData.occupation)) {
       newErrors.occupation = ["Occupation must be 'Student' or 'Professional'"];
@@ -390,6 +402,7 @@ export default function EditPost({ show, onClose, ad, onUpdated }) {
 
     console.log("Spacewanted validation errors:", newErrors);
     setErrors(newErrors);
+    focusFirstError(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -417,7 +430,7 @@ export default function EditPost({ show, onClose, ad, onUpdated }) {
     } else if (Number(formData.budget) <= 0) {
       newErrors.budget = ["Budget must be greater than 0"];
     } else if (Number(formData.budget) > 100000) {
-      newErrors.budget = ["Budget cannot exceed 1,00,000"];
+      newErrors.budget = ["Budget cannot exceed 100,000"];
     }
 
     if (!formData.budgetType) {
@@ -435,6 +448,10 @@ export default function EditPost({ show, onClose, ad, onUpdated }) {
     }
     if (!formData.age) {
       newErrors.age = ["Age is required"];
+    }
+
+    if (formData.minAge && formData.maxAge && Number(formData.minAge) > Number(formData.maxAge)) {
+      newErrors.maxAge = ["Maximum age must be the same as or higher than minimum age"];
     }
 
     if (!formData.smoke) {
@@ -461,6 +478,7 @@ export default function EditPost({ show, onClose, ad, onUpdated }) {
 
     console.log("Teamup validation errors:", newErrors);
     setErrors(newErrors);
+    focusFirstError(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -537,23 +555,31 @@ export default function EditPost({ show, onClose, ad, onUpdated }) {
     setErrors(prev => ({ ...prev, [name]: undefined }));
   };
 
-  const handleFeaturedUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setFeatured({ file, url: URL.createObjectURL(file), isNew: true });
-      setErrors(prev => ({ ...prev, featuredImage: undefined }));
+  const handleFeaturedUpload = async (e) => {
+    const files = Array.from(e.target.files);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const { valid, error } = await checkImages(files);
+    if (valid.length) {
+      setFeatured({ file: valid[0], url: URL.createObjectURL(valid[0]), isNew: true });
     }
+    setErrors(prev => ({ ...prev, featuredImage: error && [error] }));
   };
 
-  const handlePhotoUpload = (e) => {
+  const handlePhotoUpload = async (e) => {
     const files = Array.from(e.target.files);
-    const newPhotos = files.map(file => ({
+    e.target.value = "";
+    if (!files.length) return;
+
+    const { valid, error } = await checkImages(files);
+    const newPhotos = valid.map(file => ({
       file,
       url: URL.createObjectURL(file),
       isNew: true
     }));
     setPhotos(prev => [...prev, ...newPhotos]);
-    setErrors(prev => ({ ...prev, photos: undefined }));
+    setErrors(prev => ({ ...prev, photos: error && [error] }));
   };
 
   const removePhoto = (index) => {
@@ -648,8 +674,8 @@ const handleSubmit = async (e) => {
         ...formData,
         age: parseInt(formData.age, 10),
         budget: parseFloat(formData.budget),
-        minAge: formData.minAge ? parseInt(formData.minAge, 10) : null,
-        maxAge: formData.maxAge ? parseInt(formData.maxAge, 10) : null,
+        minAge: formData.minAge ? parseInt(formData.minAge, 10) : "",
+        maxAge: formData.maxAge ? parseInt(formData.maxAge, 10) : "",
         smoke: formData.smoke === "true",
         pets: formData.pets === "true",
         petsPreference: formData.petsPreference === "true",
@@ -740,6 +766,7 @@ const handleSubmit = async (e) => {
         if (fallbackErr.response?.status === 422) {
           const backendErrors = fallbackErr.response.data.errors || {};
           setErrors(backendErrors);
+      focusFirstError(backendErrors);
         } else {
           toast.error(fallbackErr.response?.data?.message || "Failed to update ad");
         }
@@ -747,6 +774,7 @@ const handleSubmit = async (e) => {
     } else if (err.response?.status === 422) {
       const backendErrors = err.response.data.errors || {};
       setErrors(backendErrors);
+      focusFirstError(backendErrors);
     } else {
       toast.error(err.response?.data?.message || "Failed to update ad");
     }
@@ -759,14 +787,6 @@ const handleSubmit = async (e) => {
 
   const inputClass = "border border-gray-300 rounded-lg p-2.5 w-full text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none";
   const errorClass = "border-red-500 focus:ring-red-500 focus:border-red-500";
-
-  const Field = ({ label, children, error }) => (
-    <div className="flex flex-col space-y-1">
-      <label className="text-sm font-medium text-gray-700">{label}</label>
-      {children}
-      {error && <div className="text-red-500 text-sm mt-1">{error[0]}</div>}
-    </div>
-  );
 
   const renderLocationFields = () => (
     <>
@@ -1050,18 +1070,18 @@ const handleSubmit = async (e) => {
               </div>
             )}
             <div>
-              <input type="file" accept="image/*" ref={featuredInputRef} onChange={handleFeaturedUpload} className="hidden" />
-              <button type="button" onClick={() => featuredInputRef.current?.click()} className="border px-3 py-2 rounded bg-white text-sm hover:bg-gray-100">
+              <input type="file" accept={IMAGE_ACCEPT} ref={featuredInputRef} onChange={handleFeaturedUpload} className="hidden" />
+              <button type="button" data-field="featuredImage" onClick={() => featuredInputRef.current?.click()} className="border px-3 py-2 rounded bg-white text-sm hover:bg-gray-100">
                 {featured ? "Replace" : "Upload Featured"}
               </button>
             </div>
           </div>
         </Field>
 
-        <Field label="Gallery Photos">
+        <Field label="Gallery Photos" error={errors.photos}>
           {renderPhotoPreview()}
-          <input type="file" accept="image/*" multiple ref={fileInputRef} onChange={handlePhotoUpload} className="hidden" />
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="border px-3 py-2 rounded bg-white text-sm hover:bg-gray-100">
+          <input type="file" accept={IMAGE_ACCEPT} multiple ref={fileInputRef} onChange={handlePhotoUpload} className="hidden" />
+          <button type="button" data-field="photos" onClick={() => fileInputRef.current?.click()} className="border px-3 py-2 rounded bg-white text-sm hover:bg-gray-100">
             + Add Photos
           </button>
         </Field>
@@ -1297,10 +1317,10 @@ const handleSubmit = async (e) => {
       </div>
 
       <div className="mt-6 space-y-4">
-        <Field label="Gallery Photos">
+        <Field label="Gallery Photos" error={errors.photos}>
           {renderPhotoPreview()}
-          <input type="file" accept="image/*" multiple ref={fileInputRef} onChange={handlePhotoUpload} className="hidden" />
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="border px-3 py-2 rounded bg-white text-sm hover:bg-gray-100">
+          <input type="file" accept={IMAGE_ACCEPT} multiple ref={fileInputRef} onChange={handlePhotoUpload} className="hidden" />
+          <button type="button" data-field="photos" onClick={() => fileInputRef.current?.click()} className="border px-3 py-2 rounded bg-white text-sm hover:bg-gray-100">
             + Add Photos
           </button>
         </Field>
@@ -1469,7 +1489,7 @@ const handleSubmit = async (e) => {
           </Field>
         </div>
 
-        <Field label="Age Range">
+        <Field label="Age Range" error={errors.maxAge}>
           <div className="flex space-x-2">
             <input
               type="text"
@@ -1560,8 +1580,8 @@ const handleSubmit = async (e) => {
       <div className="mt-6 space-y-4">
         <Field label="Upload Photos" error={errors.photos}>
           {renderPhotoPreview()}
-          <input type="file" accept="image/*" multiple ref={fileInputRef} onChange={handlePhotoUpload} className="hidden" />
-          <button type="button" onClick={() => fileInputRef.current?.click()} className="border px-3 py-2 rounded bg-white text-sm hover:bg-gray-100">
+          <input type="file" accept={IMAGE_ACCEPT} multiple ref={fileInputRef} onChange={handlePhotoUpload} className="hidden" />
+          <button type="button" data-field="photos" onClick={() => fileInputRef.current?.click()} className="border px-3 py-2 rounded bg-white text-sm hover:bg-gray-100">
             + Add Photos
           </button>
         </Field>

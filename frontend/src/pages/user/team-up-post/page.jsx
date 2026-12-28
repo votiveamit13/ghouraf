@@ -5,6 +5,14 @@ import locales from "locale-codes";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "context/AuthContext";
+import {
+    IMAGE_ACCEPT,
+    checkImages,
+    getAuthToken,
+    getFieldErrors,
+    getSubmitErrorMessage,
+    useErrorFocus,
+} from "utils/postForm";
 
 export default function TeamUpAd() {
     const { user } = useAuth();
@@ -12,6 +20,7 @@ export default function TeamUpAd() {
     const navigate = useNavigate();
     const [isPreview, setIsPreview] = useState(false);
     const [errors, setErrors] = useState({});
+    const focusFirstError = useErrorFocus();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const initialFormData = {
         title: "",
@@ -59,6 +68,13 @@ export default function TeamUpAd() {
     }, [user]);
 
 
+    // Errors belong next to their fields, so leave the preview to show them.
+    const showErrors = (fieldErrors) => {
+        setErrors(fieldErrors);
+        setIsPreview(false);
+        focusFirstError(fieldErrors);
+    };
+
     const validateForm = () => {
         let newErrors = {};
 
@@ -80,21 +96,24 @@ export default function TeamUpAd() {
         } else if (Number(formData.budget) <= 0) {
             newErrors.budget = "Budget must be greater than 0";
         } else if (Number(formData.budget) > 100000) {
-            newErrors.budget = "Budget cannot exceed 1,00,000";
+            newErrors.budget = "Budget cannot exceed 100,000";
         }
         if (!formData.budgetType) newErrors.budgetType = "Select budget type";
-        if (!formData.gender) newErrors.gender = "Gender is required";
+        if (!["male", "female", "other"].includes(formData.gender)) newErrors.gender = "Please select your gender";
         if (!formData.age) newErrors.age = "Age is required";
+        if (formData.minAge && formData.maxAge && Number(formData.minAge) > Number(formData.maxAge)) {
+            newErrors.maxAge = "Maximum age must be the same as or higher than minimum age";
+        }
         if (!formData.firstName.trim()) newErrors.firstName = "First name is required";
         if (!formData.lastName.trim()) newErrors.lastName = "Last name is required";
         if (!formData.amenities || formData.amenities.length === 0) {
-            newErrors.amenities = "Select at least one amenity";
+            newErrors.amenities = "Select at least one interest";
         }
         // if (!formData.smoke) newErrors.smoke = "Select smoking category";
         if (!formData.pets) newErrors.pets = "Select pet category";
         // if (!formData.petsPreference) newErrors.petsPreference = "Select pet preference category";
         // if (!formData.roommatePref) newErrors.roommatePref = "Select roommate preference";
-        if (!formData.description) newErrors.description = "Description is required";
+        if (!formData.description.trim()) newErrors.description = "Description is required";
         if (!selectedFiles || selectedFiles.length === 0) {
             newErrors.photos = "Please upload at least one photo";
         }
@@ -159,14 +178,20 @@ export default function TeamUpAd() {
 
 
 
-    const handleFileChange = (e) => {
-        setSelectedFiles([...e.target.files]);
+    const handleFileChange = async (e) => {
+        const files = Array.from(e.target.files);
+        e.target.value = "";
+        if (!files.length) return;
+
+        const { valid, error } = await checkImages(files);
+        setSelectedFiles(valid);
+        setErrors((prev) => ({ ...prev, photos: error }));
     };
 
     const handlePreview = () => {
         const validationErrors = validateForm();
         if (Object.keys(validationErrors).length > 0) {
-            setErrors(validationErrors);
+            showErrors(validationErrors);
             return;
         }
         setErrors({});
@@ -175,6 +200,12 @@ export default function TeamUpAd() {
 
 
     const handleSubmit = async () => {
+        const validationErrors = validateForm();
+        if (Object.keys(validationErrors).length > 0) {
+            showErrors(validationErrors);
+            return;
+        }
+
         setIsSubmitting(true);
         try {
             setErrors({});
@@ -205,25 +236,20 @@ Object.keys(formData).forEach(key => {
             const res = await fetch(`${apiUrl}createteamup`, {
                 method: "POST",
                 headers: {
-                    Authorization: `Bearer ${localStorage.getItem("token")}`,
+                    Authorization: `Bearer ${await getAuthToken()}`,
                 },
                 body: formPayload,
             });
 
-            let data;
-            try {
-                data = await res.json();
-            } catch (err) {
-                throw new Error("Server returned non-JSON response");
-            }
+            const data = await res.json().catch(() => ({}));
 
             if (!res.ok) {
-                console.log("Server Response Errors:", data);
-                if (data.errors) {
-                    setErrors(data.errors);
-                    console.log("Validation errors:", data.errors);
+                console.error("Publish error:", data);
+                const fieldErrors = getFieldErrors(data);
+                if (fieldErrors) {
+                    showErrors(fieldErrors);
                 } else {
-                    toast.error(data.message || "Something went wrong");
+                    toast.error(getSubmitErrorMessage(res.status, data));
                 }
             } else {
                 toast.success("Ad submitted successfully!");
@@ -240,7 +266,7 @@ Object.keys(formData).forEach(key => {
             }
         } catch (err) {
             console.error("Submit error:", err);
-            toast.error(err.message || "Server error");
+            toast.error(getSubmitErrorMessage());
         } finally {
             setIsSubmitting(false);
         }
@@ -249,6 +275,9 @@ Object.keys(formData).forEach(key => {
 
 
 
+
+    const getInputClass = (field) =>
+        `w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control ${errors[field] ? "!border-red-500" : ""}`;
 
     return (
         <div className="min-h-screen bg-gray-50 flex flex-col">
@@ -342,7 +371,7 @@ Object.keys(formData).forEach(key => {
                                     <input
                                         type="text"
                                         placeholder="e.g., “Looking for flatmate to share 2BHK”"
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] truncate form-control"
+                                        className={getInputClass("title")}
                                         name="title"
                                         value={formData.title}
                                         onChange={handleChange}
@@ -355,7 +384,7 @@ Object.keys(formData).forEach(key => {
                                         name="country"
                                         value={formData.country}
                                         onChange={handleChange}
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("country")}
                                     >
                                         <option value="">Select Country</option>
                                         {countries.map((c) => (
@@ -373,7 +402,7 @@ Object.keys(formData).forEach(key => {
                                         value={formData.state}
                                         onChange={handleChange}
                                         disabled={!formData.country}
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("state")}
                                     >
                                         <option value="">Select State</option>
                                         {states.map((s) => (
@@ -391,7 +420,7 @@ Object.keys(formData).forEach(key => {
                                         value={formData.city}
                                         onChange={handleChange}
                                         disabled={!formData.country}
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("city")}
                                     >
                                         <option value="">Select City</option>
                                         {(() => {
@@ -418,7 +447,7 @@ Object.keys(formData).forEach(key => {
                                         name="zip"
                                         value={formData.zip}
                                         onChange={handleChange}
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("zip")}
                                     />
                                     {errors.zip && <p className="text-red-500 text-sm mt-1">{errors.zip}</p>}
                                 </div> */}
@@ -438,7 +467,7 @@ Object.keys(formData).forEach(key => {
                                         value={formData.firstName}
                                         onChange={handleChange}
                                         placeholder="Enter your first name"
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("firstName")}
                                     />
                                     {errors.firstName && <p className="text-red-500 text-sm mt-1">{errors.firstName}</p>}
                                 </div>
@@ -450,19 +479,23 @@ Object.keys(formData).forEach(key => {
                                         value={formData.lastName}
                                         onChange={handleChange}
                                         placeholder="Enter your last name"
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("lastName")}
                                     />
                                     {errors.lastName && <p className="text-red-500 text-sm mt-1">{errors.lastName}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-gray-700 mb-1">Gender</label>
-                                    <input
-                                        type="text"
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                    <select
+                                        className={getInputClass("gender")}
                                         name="gender"
                                         value={formData.gender}
                                         onChange={handleChange}
-                                    />
+                                    >
+                                        <option value="">Select</option>
+                                        <option value="male">Male</option>
+                                        <option value="female">Female</option>
+                                        <option value="other">Other</option>
+                                    </select>
                                     {errors.gender && <p className="text-red-500 text-sm mt-1">{errors.gender}</p>}
                                 </div>
                                 <div>
@@ -473,8 +506,9 @@ Object.keys(formData).forEach(key => {
                                         value={formData.age}
                                         onChange={handleChange}
                                         placeholder="Age"
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("age")}
                                     />
+                                    {errors.age && <p className="text-red-500 text-sm mt-1">{errors.age}</p>}
                                 </div>
 
                                 <div>
@@ -483,7 +517,7 @@ Object.keys(formData).forEach(key => {
                                         name="occupation"
                                         value={formData.occupation}
                                         onChange={handleChange}
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("occupation")}
                                     >
                                         <option value="">Select</option>
                                         <option value="Student">Student</option>
@@ -493,7 +527,7 @@ Object.keys(formData).forEach(key => {
                                 <div>
                                     <label className="block text-gray-700 mb-1">Do You Have Any Pets?</label>
                                     <select
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("pets")}
                                         name="pets"
                                         value={formData.pets}
                                         onChange={handleChange}
@@ -512,7 +546,7 @@ Object.keys(formData).forEach(key => {
                                         name="language"
                                         value={formData.language}
                                         onChange={handleChange}
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("language")}
                                     >
                                         <option value="">Select Language</option>
                                         {allLocales.map((locale) => (
@@ -527,11 +561,11 @@ Object.keys(formData).forEach(key => {
                                 <div className="md:col-span-2 mb-4">
                                     <label className="block text-gray-700 mb-1">Upload Photos</label>
 
-                                    <div className="flex items-center gap-4 border-[1px] border-[#D7D7D7] w-full md:w-1/2 rounded-[14px] relative overflow-hidden">
+                                    <div className={`flex items-center gap-4 border-[1px] border-[#D7D7D7] w-full md:w-1/2 rounded-[14px] relative overflow-hidden ${errors.photos ? "!border-red-500" : ""}`}>
                                         <input
                                             type="file"
                                             name="photos"
-                                            accept="image/*"
+                                            accept={IMAGE_ACCEPT}
                                             multiple
                                             onChange={handleFileChange}
                                             className="absolute inset-0 opacity-0 cursor-pointer"
@@ -571,7 +605,7 @@ Object.keys(formData).forEach(key => {
                                             value={formData.budget}
                                             onChange={handleChange}
                                             placeholder="Total budget range for the flat in USD"
-                                            className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                            className={getInputClass("budget")}
                                         />
                                         {errors.budget && <p className="text-red-500 text-sm mt-1">{errors.budget}</p>}
                                     </div>
@@ -608,7 +642,7 @@ Object.keys(formData).forEach(key => {
                                             name="moveInDate"
                                             value={formData.moveInDate}
                                             onChange={handleChange}
-                                            className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                            className={getInputClass("moveInDate")}
                                         />
                                     </div> */}
                                     <div>
@@ -619,7 +653,7 @@ Object.keys(formData).forEach(key => {
                                             name="period"
                                             value={formData.period}
                                             onChange={handleChange}
-                                            className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                            className={getInputClass("period")}
                                         >
                                             <option value="">Select</option>
                                             <option value="Short Term">Short Term</option>
@@ -691,7 +725,7 @@ Object.keys(formData).forEach(key => {
                                             min="10"
                                             max="99"
                                             maxLength={2}
-                                            className="border-[1px] border-[#D1D5DB] p-2 w-full rounded-[10px] text-[#948E8E]"
+                                            className={`border-[1px] border-[#D1D5DB] p-2 w-full rounded-[10px] text-[#948E8E] ${errors.minAge ? "!border-red-500" : ""}`}
                                         />
                                         <input
                                             type="text"
@@ -709,9 +743,10 @@ Object.keys(formData).forEach(key => {
                                             min="10"
                                             max="99"
                                             maxLength={2}
-                                            className="border-[1px] border-[#D1D5DB] p-2 w-full rounded-[10px] text-[#948E8E]"
+                                            className={`border-[1px] border-[#D1D5DB] p-2 w-full rounded-[10px] text-[#948E8E] ${errors.maxAge ? "!border-red-500" : ""}`}
                                         />
                                     </div>
+                                    {(errors.minAge || errors.maxAge) && <p className="text-red-500 text-sm mt-1">{errors.minAge || errors.maxAge}</p>}
                                 </div>
                                 <div>
                                     <label className="block text-gray-700 mb-1">Occupation Type</label>
@@ -719,7 +754,7 @@ Object.keys(formData).forEach(key => {
                                         name="occupationPreference"
                                         value={formData.occupationPreference}
                                         onChange={handleChange}
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("occupationPreference")}
                                     >
                                         <option value="">Select</option>
                                         <option value="Student">Student</option>
@@ -729,7 +764,7 @@ Object.keys(formData).forEach(key => {
                                 <div>
                                     <label className="block text-gray-700 mb-1">Smoking?</label>
                                     <select
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("smoke")}
                                         name="smoke"
                                         value={formData.smoke}
                                         onChange={handleChange}
@@ -743,7 +778,7 @@ Object.keys(formData).forEach(key => {
                                 <div>
                                     <label className="block text-gray-700 mb-1">Pets?</label>
                                     <select
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("petsPreference")}
                                         name="petsPreference"
                                         value={formData.petsPreference}
                                         onChange={handleChange}
@@ -757,7 +792,7 @@ Object.keys(formData).forEach(key => {
                                 {/* <div>
                                     <label className="block text-gray-700 mb-1">Roommate Preference</label>
                                     <select
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("roommatePref")}
                                         name="roommatePref"
                                         value={formData.roommatePref}
                                         onChange={handleChange}
@@ -777,7 +812,7 @@ Object.keys(formData).forEach(key => {
                                         name="languagePreference"
                                         value={formData.languagePreference}
                                         onChange={handleChange}
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("languagePreference")}
                                     >
                                         <option value="">Select Language</option>
                                         {allLocales.map((locale) => (
@@ -798,7 +833,7 @@ Object.keys(formData).forEach(key => {
                                 <div>
                                     <label className="block text-gray-700 mb-1">Description</label>
                                     <textarea
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("description")}
                                         name="description"
                                         placeholder="Please write about yourself..."
                                         rows={5}
@@ -810,7 +845,7 @@ Object.keys(formData).forEach(key => {
                                 <div>
                                     <label className="block text-gray-700 mb-1">Buddy Up (additional description)</label>
                                     <textarea
-                                        className="w-full border-[1px] border-[#D7D7D7] rounded-[14px] form-control"
+                                        className={getInputClass("buddyDescription")}
                                         name="buddyDescription"
                                         placeholder="Enter your description..."
                                         rows={5}

@@ -4,7 +4,7 @@ const ProfileSchema = new mongoose.Schema({
   firstName: String,
   lastName: String,
   // age: Number,
-  mobile: Number,
+  mobile: String, // text, so a leading 0 is kept
   gender: { type: String, enum: ["male", "female"], index: true },
   dob: Date,
   occupation: String,
