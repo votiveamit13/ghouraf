@@ -268,9 +268,13 @@ export default function TeamUpDetailPage() {
                             </div>
                         </div>
                         <div>
-                            <p className="text-black text-[16px]">
-                                {teamup.description}. {teamup.buddyDescription}
-                            </p>
+                            <p className="text-black text-[16px] whitespace-pre-line">{teamup.description}</p>
+                            {teamup.buddyDescription?.trim() && (
+                                <>
+                                    <h5 className="text-[16px] text-black font-semibold mt-3 mb-1">Buddy Up</h5>
+                                    <p className="text-black text-[16px] whitespace-pre-line">{teamup.buddyDescription}</p>
+                                </>
+                            )}
                         </div>
                     </div>
                     <div className="bg-white shadow-xl border border-[#D7D7D7] rounded-[15px] p-4 space-y-3">

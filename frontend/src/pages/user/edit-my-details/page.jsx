@@ -7,16 +7,16 @@ import axios from "axios";
 import { toast } from "react-toastify";
 
 export default function EditMyDetails() {
-    const { user, loading, token } = useAuth();
+    const { user, loading, token, fetchProfile } = useAuth();
   const apiUrl = process.env.REACT_APP_API_URL;
     if (loading) return <Loader fullScreen />;
     if (!user) return <Navigate to="/" replace />;
     const initialProfile = {
-        photo: `${user.profile?.photo}`,
-        gender: `${user.profile?.gender}`,
+        photo: user.profile?.photo || "",
+        gender: user.profile?.gender || "",
         // age: 28,
         mobile: `${user.profile?.mobile || ""}`,
-        dob: `${user.profile?.dob}`,
+        dob: user.profile?.dob || "",
     };
 
 
@@ -25,10 +25,12 @@ const handleSaveProfile = async (data) => {
     const formData = new FormData();
 
     for (const key in data) {
-      if (key !== "age") {
+      if (!["age", "photo", "removePhoto"].includes(key)) {
         formData.append(key, data[key]);
       }
     }
+    if (data.photo instanceof File) formData.append("photo", data.photo);
+    if (data.removePhoto) formData.append("removePhoto", "true");
 
     formData.append("section", "profile");
     const res = await axios.put(`${apiUrl}auth/profile`, formData, {
@@ -39,9 +41,12 @@ const handleSaveProfile = async (data) => {
     });
     console.log("Profile Updated:", res.data);
     toast.success("Profile Updated");
+    await fetchProfile();
+    return true;
   } catch (err) {
     console.error("Profile update failed:", err.response?.data || err.message);
-    toast.error(err.message);
+    toast.error(err.response?.data?.message || err.response?.data?.[0]?.message || err.message);
+    return false;
   }
 };
 

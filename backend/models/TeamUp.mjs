@@ -41,7 +41,7 @@ const TeamUpSchema = new mongoose.Schema({
   firstName: { type: String, required: true },
   lastName: { type: String, required: true },
   age: { type: Number },
-  gender: { type: String, enum: roomAvailableForType, required: true },
+  gender: { type: String, enum: [...roomAvailableForType, "other"], required: true },
   minAge: { type: Number },
   maxAge: { type: Number },
   occupationPreference: { type: String },

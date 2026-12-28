@@ -15,6 +15,14 @@ import PromoteAdModal from "components/user/PromoteAd";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements } from "@stripe/react-stripe-js";
 import PromotionPaymentModal from "components/user/PromotionPaymentModal";
+import {
+  IMAGE_ACCEPT,
+  checkImages,
+  getAuthToken,
+  getFieldErrors,
+  getSubmitErrorMessage,
+  useErrorFocus,
+} from "utils/postForm";
 
 
 function StepHeader({ step }) {
@@ -75,20 +83,21 @@ function StepHeader({ step }) {
   );
 }
 
-const validateStep2 = (formData, featured, errors) => {
+const STEP_2_FIELDS = ["description", "amenities", "featuredImage", "photos"];
+
+const validateStep2 = (formData, featured) => {
   const stepErrors = {};
 
-  if (!formData.description?.trim() || formData.description.length < 5) {
+  if (!formData.description?.trim()) {
+    stepErrors.description = ["Description is required"];
+  } else if (formData.description.trim().length < 5) {
     stepErrors.description = ["Description must be at least 5 characters"];
   }
-  // if (!formData.amenities || formData.amenities.length === 0) {
-  //   stepErrors.amenities = ["At least one amenity is required"];
-  // }
   if (!featured) {
     stepErrors.featuredImage = ["Featured image is required"];
   }
 
-  return { ...errors, ...stepErrors };
+  return stepErrors;
 };
 
 export default function PostSpace() {
@@ -98,6 +107,7 @@ export default function PostSpace() {
   const [featured, setFeatured] = useState(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [errors, setErrors] = useState({});
+  const focusFirstError = useErrorFocus();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const apiUrl = process.env.REACT_APP_API_URL;
   const [showPromoteModal, setShowPromoteModal] = useState(false);
@@ -137,10 +147,17 @@ export default function PostSpace() {
   const states = formData.country ? State.getStatesOfCountry(formData.country) : [];
   const cities = formData.state ? City.getCitiesOfState(formData.country, formData.state) : [];
 
-  const validateStep1 = (formData, errors) => {
+  const validateStep1 = (formData) => {
     const stepErrors = {};
 
-    if (!formData.title) stepErrors.title = ["Title is required"];
+    const title = formData.title.trim();
+    if (!title) {
+      stepErrors.title = ["Title is required"];
+    } else if (title.length < 3) {
+      stepErrors.title = ["Title should be at least 3 characters"];
+    } else if (title.length > 100) {
+      stepErrors.title = ["Title cannot exceed 100 characters"];
+    }
     if (!formData.propertyType) stepErrors.propertyType = ["Property Type is required"];
     if (!formData.budgetType) stepErrors.budgetType = ["Budget Type is required"];
     if (!formData.budget) {
@@ -148,7 +165,7 @@ export default function PostSpace() {
     } else if (Number(formData.budget) <= 0) {
       stepErrors.budget = ["Budget must be greater than 0"];
     } else if (Number(formData.budget) > 100000) {
-      stepErrors.budget = ["Budget cannot exceed 1,00,000"];
+      stepErrors.budget = ["Budget cannot exceed 100,000"];
     }
 
     if (!formData.personalInfo) stepErrors.personalInfo = ["Personal Info is required"];
@@ -159,20 +176,35 @@ export default function PostSpace() {
     if (!formData.bedrooms) stepErrors.bedrooms = ["Number of bedrooms is required"];
     if (!formData.country) stepErrors.country = ["Country is required"];
     if (!formData.state) stepErrors.state = ["State is required"];
-    if (cities.length > 0 && !formData.city) {
-      stepErrors.city = ["City is required"];
-    } else if (cities.length === 0 && !formData.city && formData.city !== "NA") {
-      formData.city = "NA";
-    }
+    if (cities.length > 0 && !formData.city) stepErrors.city = ["City is required"];
 
-    return { ...errors, ...stepErrors };
+    return stepErrors;
   };
 
-  useEffect(() => {
-    if (Object.keys(errors).length > 0) {
-      setErrors({});
+  // Shows the errors on the step that holds the fields, never on the preview.
+  const showErrors = (fieldErrors) => {
+    const onStep1 = Object.keys(fieldErrors).some((name) => !STEP_2_FIELDS.includes(name));
+    setErrors(fieldErrors);
+    setStep(onStep1 ? 1 : 2);
+    focusFirstError(fieldErrors);
+  };
+
+  const isReadyToPublish = () => {
+    const allErrors = { ...validateStep1(formData), ...validateStep2(formData, featured) };
+    if (!hasErrors(allErrors)) return true;
+    showErrors(allErrors);
+    return false;
+  };
+
+  const handleSubmitError = (err) => {
+    console.error("Publish error:", err.response?.data || err);
+    const fieldErrors = getFieldErrors(err.response?.data);
+    if (fieldErrors) {
+      showErrors(fieldErrors);
+    } else {
+      toast.error(getSubmitErrorMessage(err.response?.status, err.response?.data));
     }
-  }, [formData, featured, photos]);
+  };
 
   const handleChange = (eOrName, value) => {
     let name, val;
@@ -189,7 +221,7 @@ export default function PostSpace() {
           state: val,
           city: newCities.length === 0 ? "NA" : ""
         }));
-        setErrors((prev) => ({ ...prev, city: undefined }));
+        setErrors((prev) => ({ ...prev, state: undefined, city: undefined }));
         return;
       }
     } else if (eOrName?.target) {
@@ -225,16 +257,24 @@ export default function PostSpace() {
     setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
-  const handleFeaturedUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setFeatured(file);
-    }
+  const handleFeaturedUpload = async (e) => {
+    const files = Array.from(e.target.files);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const { valid, error } = await checkImages(files);
+    if (valid.length) setFeatured(valid[0]);
+    setErrors((prev) => ({ ...prev, featuredImage: error && [error] }));
   };
 
-  const handlePhotoUpload = (e) => {
+  const handlePhotoUpload = async (e) => {
     const files = Array.from(e.target.files);
-    setPhotos((prev) => [...prev, ...files]);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const { valid, error } = await checkImages(files);
+    setPhotos((prev) => [...prev, ...valid]);
+    setErrors((prev) => ({ ...prev, photos: error && [error] }));
   };
 
   const removePhoto = (index) => {
@@ -250,10 +290,10 @@ export default function PostSpace() {
 
     switch (step) {
       case 1:
-        stepErrors = validateStep1(formData, errors, cities);
+        stepErrors = validateStep1(formData);
         break;
       case 2:
-        stepErrors = validateStep2(formData, featured, errors);
+        stepErrors = validateStep2(formData, featured);
         break;
       default:
         break;
@@ -264,12 +304,7 @@ export default function PostSpace() {
     if (!hasErrors(stepErrors)) {
       setStep((s) => Math.min(3, s + 1));
     } else {
-      const firstErrorField = Object.keys(stepErrors)[0];
-      const errorElement = document.querySelector(`[name="${firstErrorField}"]`);
-      if (errorElement) {
-        errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        errorElement.focus();
-      }
+      focusFirstError(stepErrors);
     }
   };
 
@@ -288,6 +323,7 @@ export default function PostSpace() {
   }, [cities, formData.state, formData.city]);
 
   const handlePublish = async () => {
+    if (!isReadyToPublish()) return;
     setIsSubmitting(true);
     try {
       const formPayload = new FormData();
@@ -336,7 +372,7 @@ export default function PostSpace() {
       const res = await axios.post(`${apiUrl}createspaces`, formPayload, {
         headers: {
           "Content-Type": "multipart/form-data",
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
+          Authorization: `Bearer ${await getAuthToken()}`,
         },
       });
 
@@ -371,27 +407,14 @@ export default function PostSpace() {
       setStep(1);
 
     } catch (err) {
-      if (err.response?.status === 422) {
-        const backendErrors = err.response.data.errors || {};
-        setErrors(backendErrors);
-
-        const firstErrorField = Object.keys(backendErrors)[0];
-        const errorElement = document.querySelector(`[name="${firstErrorField}"]`);
-        if (errorElement) {
-          errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          errorElement.focus();
-        }
-        console.error("Validation errors:", backendErrors);
-      } else {
-        toast.error(err.response?.data?.message || "Server Error");
-        console.error("Server error:", err.response?.data);
-      }
+      handleSubmitError(err);
     } finally {
       setIsSubmitting(false);
     }
   };
 
 const initiatePromotionPayment = async (planId) => {
+  if (!isReadyToPublish()) return;
   setPromotionLoading(true);
 
   try {
@@ -426,7 +449,7 @@ const initiatePromotionPayment = async (planId) => {
     const res = await axios.post(`${apiUrl}createspaces`, formPayload, {
       headers: {
         "Content-Type": "multipart/form-data",
-        Authorization: `Bearer ${localStorage.getItem("token")}`,
+        Authorization: `Bearer ${await getAuthToken()}`,
       },
     });
 
@@ -437,18 +460,15 @@ const initiatePromotionPayment = async (planId) => {
     setClientSecret(res.data.clientSecret);
     setShowPaymentModal(true);
   } catch (err) {
-    console.error("Promotion init error:", {
-  message: err.response?.data?.message,
-  errors: err.response?.data?.errors,
-});
-
-    toast.error(err.response?.data?.message || "Failed to initiate promotion");
+    handleSubmitError(err);
   } finally {
     setPromotionLoading(false);
   }
 };
 
 
+
+  const fieldClass = (name) => `form-control ${errors[name] ? "!border-red-500" : ""}`;
 
   const getPhotoUrl = (photo) => {
     return typeof photo === 'string' ? photo : URL.createObjectURL(photo);
@@ -478,7 +498,7 @@ const initiatePromotionPayment = async (planId) => {
                 <label className="form-label text-black">Title</label>
                 <input
                   type="text"
-                  className={`form-control`}
+                  className={fieldClass("title")}
                   placeholder="Ad name"
                   name="title"
                   value={formData.title}
@@ -490,7 +510,7 @@ const initiatePromotionPayment = async (planId) => {
               <div className="col-md-6 mb-2">
                 <label className="form-label text-black">Property Type</label>
                 <select
-                  className={`form-control`}
+                  className={fieldClass("propertyType")}
                   name="propertyType"
                   value={formData.propertyType}
                   onChange={handleChange}
@@ -536,7 +556,7 @@ const initiatePromotionPayment = async (planId) => {
                   type="text"
                   name="budget"
                   placeholder="Enter your budget in USD"
-                  className={`form-control`}
+                  className={fieldClass("budget")}
                   value={formData.budget}
                   onChange={handleChange}
                 />
@@ -547,7 +567,7 @@ const initiatePromotionPayment = async (planId) => {
               <div className="col-md-6 mb-2">
                 <label className="form-label text-black">Personal Info</label>
                 <select
-                  className={`form-control`}
+                  className={fieldClass("personalInfo")}
                   name="personalInfo"
                   value={formData.personalInfo}
                   onChange={handleChange}
@@ -564,7 +584,7 @@ const initiatePromotionPayment = async (planId) => {
                 <label className="form-label text-black">Size of Apartment</label>
                 <input
                   type="text"
-                  className={`form-control`}
+                  className={fieldClass("size")}
                   placeholder="m²"
                   name="size"
                   value={formData.size}
@@ -576,7 +596,7 @@ const initiatePromotionPayment = async (planId) => {
               <div className="col-md-6 mb-2">
                 <label className="form-label text-black">Furnishing</label>
                 <select
-                  className={`form-control`}
+                  className={fieldClass("furnishing")}
                   name="furnishing"
                   value={formData.furnishing}
                   onChange={handleChange}
@@ -591,7 +611,7 @@ const initiatePromotionPayment = async (planId) => {
               <div className="col-md-6 mb-2">
                 <label className="form-label text-black">Smoking</label>
                 <select
-                  className={`form-control`}
+                  className={fieldClass("smoking")}
                   name="smoking"
                   value={formData.smoking}
                   onChange={handleChange}
@@ -606,7 +626,7 @@ const initiatePromotionPayment = async (planId) => {
               <div className="col-md-6 mb-2">
                 <label className="form-label text-black">Property Available</label>
                 <select
-                  className={`form-control`}
+                  className={fieldClass("roomsAvailableFor")}
                   name="roomsAvailableFor"
                   value={formData.roomsAvailableFor}
                   onChange={handleChange}
@@ -622,7 +642,7 @@ const initiatePromotionPayment = async (planId) => {
               <div className="col-md-6 mb-2">
                 <label className="form-label text-black">Number of bedrooms</label>
                 <select
-                  className={`form-control`}
+                  className={fieldClass("bedrooms")}
                   name="bedrooms"
                   value={formData.bedrooms}
                   onChange={handleChange}
@@ -640,7 +660,7 @@ const initiatePromotionPayment = async (planId) => {
               <div className="col-md-6 mb-2">
                 <label className="form-label text-black">Country</label>
                 <select
-                  className={`form-control`}
+                  className={fieldClass("country")}
                   name="country"
                   value={formData.country}
                   onChange={(e) => {
@@ -662,7 +682,7 @@ const initiatePromotionPayment = async (planId) => {
               <div className="col-md-6 mb-2">
                 <label className="form-label text-black">State</label>
                 <select
-                  className={`form-control`}
+                  className={fieldClass("state")}
                   name="state"
                   value={formData.state}
                   onChange={(e) => {
@@ -687,7 +707,7 @@ const initiatePromotionPayment = async (planId) => {
                   name="city"
                   value={cities.length === 0 ? "NA" : formData.city}
                   onChange={(e) => handleChange("city", e.target.value)}
-                  className="form-control"
+                  className={fieldClass("city")}
                 >
                   {cities.length > 0 ? (
                     <>
@@ -709,7 +729,7 @@ const initiatePromotionPayment = async (planId) => {
                 <label className="form-label text-black">Location</label>
                 <input
                   type="text"
-                  className="form-control"
+                  className={fieldClass("location")}
                   placeholder="Your Location"
                   name="location"
                   value={formData.location}
@@ -724,7 +744,7 @@ const initiatePromotionPayment = async (planId) => {
               <div className="mb-4">
                 <label className="form-label text-black">Description</label>
                 <textarea
-                  className={`form-control`}
+                  className={fieldClass("description")}
                   placeholder="Ad description"
                   rows={4}
                   name="description"
@@ -779,9 +799,14 @@ const initiatePromotionPayment = async (planId) => {
               <div className="mb-4">
                 <label className="form-label text-black">Upload Featured Image</label>
                 <div
-                  className="border-2 border-dashed rounded d-flex align-items-center justify-content-center position-relative"
+                  className={`border-2 border-dashed rounded d-flex align-items-center justify-content-center position-relative ${errors.featuredImage ? "!border-red-500" : ""}`}
                   style={{ width: "120px", height: "120px", cursor: "pointer" }}
+                  data-field="featuredImage"
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Upload featured image"
                   onClick={() => !featured && document.getElementById("featuredInput").click()}
+                  onKeyDown={(e) => e.key === "Enter" && !featured && document.getElementById("featuredInput").click()}
                 >
                   {featured ? (
                     <>
@@ -821,7 +846,7 @@ const initiatePromotionPayment = async (planId) => {
                 <input
                   id="featuredInput"
                   type="file"
-                  accept="image/*"
+                  accept={IMAGE_ACCEPT}
                   hidden
                   onChange={handleFeaturedUpload}
                 />
@@ -830,7 +855,9 @@ const initiatePromotionPayment = async (planId) => {
               <div className="mb-4">
                 <label className="form-label text-black">Upload Photos</label>
                 <div
-                  className="border-2 border-dashed rounded d-flex flex-wrap align-items-center p-2"
+                  className={`border-2 border-dashed rounded d-flex flex-wrap align-items-center p-2 ${errors.photos ? "!border-red-500" : ""}`}
+                  data-field="photos"
+                  tabIndex={-1}
                   style={{ minHeight: "120px" }}
                 >
                   {photos.map((photo, index) => (
@@ -875,12 +902,13 @@ const initiatePromotionPayment = async (planId) => {
                   <input
                     id="photosInput"
                     type="file"
-                    accept="image/*"
+                    accept={IMAGE_ACCEPT}
                     multiple
                     hidden
                     onChange={handlePhotoUpload}
                   />
                 </div>
+                {errors.photos && <div className="text-red-500 text-sm mt-1">{errors.photos[0]}</div>}
               </div>
             </div>
           )}

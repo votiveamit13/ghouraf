@@ -170,7 +170,7 @@ export const login = async (req, res) => {
         ...user.profile,
         firstName: user.profile.firstName || firstName,
         lastName: user.profile.lastName || lastName,
-        photo: user.profile.photo || photo,
+        photo: user.profile.photo ?? photo, // "" means the user removed it
       };
       await user.save();
 
@@ -190,7 +190,7 @@ export const login = async (req, res) => {
           ...userByEmail.profile,
           firstName: userByEmail.profile.firstName || firstName,
           lastName: userByEmail.profile.lastName || lastName,
-          photo: userByEmail.profile.photo || photo,
+          photo: userByEmail.profile.photo ?? photo,
         };
 
         await userByEmail.save();
@@ -466,6 +466,8 @@ export const updateProfile = async (req, res) => {
         const savedFile = fileHandler.saveFile(req.file, "profile_pics");
         const photoUrl = `${process.env.FRONTEND_URL}${savedFile.relativePath}`;
         sets["profile.photo"] = photoUrl;
+      } else if (req.body.removePhoto === "true") {
+        sets["profile.photo"] = "";
       }
 
       updates = { ...updates, ...sets };

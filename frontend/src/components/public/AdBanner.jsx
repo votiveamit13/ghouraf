@@ -45,7 +45,7 @@ export default function AdBanner({ ad }) {
 
     return (
 
-        <div ref={ref} className="relative mb-4 p-4 bg-white border min-h-[310px] h-auto rounded-[12px] shadow-xl">
+        <div ref={ref} className="relative mb-4 p-4 bg-white border h-auto rounded-[12px] shadow-xl">
             <div className="absolute top-[-2px] left-[-2px] bg-yellow-300 text-black text-xs font-semibold px-2 py-1 rounded mb-2 inline-block">
                 Advertisement
             </div>
@@ -65,7 +65,7 @@ export default function AdBanner({ ad }) {
                     <img
                         src={ad.image}
                         alt={ad.title}
-                        className="w-[100%] h-[220px] object-cover rounded-md border"
+                        className="w-full h-auto max-h-[420px] object-contain rounded-md border"
                     />
                 </div>
             </a>

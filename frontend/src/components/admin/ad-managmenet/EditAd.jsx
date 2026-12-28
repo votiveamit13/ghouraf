@@ -27,6 +27,7 @@ export default function EditAd() {
 
   const [showCropModal, setShowCropModal] = useState(false);
   const [selectedImage, setSelectedImage] = useState(null);
+  const [selectedFile, setSelectedFile] = useState(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
@@ -65,6 +66,7 @@ export default function EditAd() {
 
       const blobUrl = URL.createObjectURL(file);
       setSelectedImage(blobUrl);
+      setSelectedFile(file);
       setShowCropModal(true);
       setErrors({ ...errors, image: "" });
     } else {
@@ -91,7 +93,7 @@ export default function EditAd() {
     const scaleX = image.naturalWidth / image.width;
     const scaleY = image.naturalHeight / image.height;
 
-    const outputHeight = 220;
+    const outputHeight = Math.min(croppedAreaPixels.height, 600);
 
     const outputWidth =
       (croppedAreaPixels.width / croppedAreaPixels.height) * outputHeight;
@@ -126,6 +128,12 @@ export default function EditAd() {
 
     setPreview(previewUrl);
     setFormData({ ...formData, image: file });
+    setShowCropModal(false);
+  };
+
+  const handleUseFullImage = () => {
+    setPreview(selectedImage);
+    setFormData({ ...formData, image: selectedFile });
     setShowCropModal(false);
   };
 
@@ -253,7 +261,7 @@ export default function EditAd() {
                   <div className="mt-3 p-3 border rounded bg-light">
                     <p className="text-black">Ad Preview</p>
 
-                    <div className="relative p-4 bg-white border h-[310px] rounded-[12px] shadow-xl">
+                    <div className="relative p-4 bg-white border rounded-[12px] shadow-xl">
                       <div className="absolute top-[-2px] left-[-2px] bg-yellow-300 text-xs px-2 py-1 rounded">
                         Advertisement
                       </div>
@@ -265,7 +273,7 @@ export default function EditAd() {
                       <img
                         src={preview}
                         alt="Preview"
-                        className="w-full h-[220px] object-cover rounded-md border"
+                        className="w-full h-auto max-h-[420px] object-contain rounded-md border"
                       />
 
                       <div className="absolute top-14 right-2">
@@ -347,6 +355,12 @@ export default function EditAd() {
                 className="px-4 py-2 border rounded"
               >
                 Cancel
+              </button>
+              <button
+                onClick={handleUseFullImage}
+                className="px-4 py-2 border border-indigo-600 text-indigo-600 rounded"
+              >
+                Use Full Image
               </button>
               <button
                 onClick={handleSaveCrop}
