@@ -4,6 +4,7 @@ import { profileValidator } from "../validations/profile.validator.mjs";
 import { sendEmail } from "../utils/email.mjs";
 import bcrypt from "bcrypt";
 import { fileHandler } from "../utils/fileHandler.mjs";
+import { toSiteEmailLink } from "../utils/emailLink.mjs";
 
 const validationFormat = (error) => {
   return error.details.map((d) => ({
@@ -43,7 +44,7 @@ export const signup = async (req, res) => {
         url: `${process.env.FRONTEND_URL}/auth/verified`,
         handleCodeInApp: false,
       };
-      const verifyLink = await authAdmin.generateEmailVerificationLink(email, actionCodeSettings);
+      const verifyLink = toSiteEmailLink(await authAdmin.generateEmailVerificationLink(email, actionCodeSettings));
 
       await sendEmail({
         to: email,
@@ -257,7 +258,7 @@ export const resendVerificationEmail = async (req, res) => {
       url: `${process.env.FRONTEND_URL}/auth/verified`,
       handleCodeInApp: false,
     };
-    const link = await authAdmin.generateEmailVerificationLink(email, actionCodeSettings);
+    const link = toSiteEmailLink(await authAdmin.generateEmailVerificationLink(email, actionCodeSettings));
 
     await sendEmail({
       to: email,
@@ -538,7 +539,7 @@ export const forgotPassword = async (req, res) => {
       handleCodeInApp: false,
     };
 
-    const resetLink = await authAdmin.generatePasswordResetLink(email, actionCodeSettings);
+    const resetLink = toSiteEmailLink(await authAdmin.generatePasswordResetLink(email, actionCodeSettings));
 
     await sendEmail({
       to: email,
