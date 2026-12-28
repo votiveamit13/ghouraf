@@ -2,8 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { auth } from "../firebase";
 
-export const IMAGE_ACCEPT = ".jpg,.jpeg,.png,.gif,.webp";
-const IMAGE_NAME = /\.(jpe?g|png|gif|webp)$/i;
+export const IMAGE_ACCEPT = ".jpg,.jpeg,.jfif,.png,.gif,.webp";
+const IMAGE_NAME = /\.(jpe?g|jfif|png|gif|webp)$/i;
+const MAX_IMAGE_MB = 10; // Keep in step with backend/middleware/upload.mjs
 
 const canOpenImage = (file) =>
   new Promise((resolve) => {
@@ -24,7 +25,10 @@ export const checkImages = async (files) => {
   let error;
   for (const file of files) {
     if (!IMAGE_NAME.test(file.name)) {
-      error = error || `"${file.name}" is not supported. Please upload JPG, PNG, GIF or WEBP images.`;
+      error = error || `"${file.name}" is not supported. Please upload JPG, JPEG, JFIF, PNG, GIF or WEBP images.`;
+    } else if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
+      const sizeMb = (Math.ceil((file.size / 1024 / 1024) * 10) / 10).toFixed(1);
+      error = error || `"${file.name}" is too large (${sizeMb} MB). Please upload an image up to ${MAX_IMAGE_MB} MB.`;
     } else if (!(await canOpenImage(file))) {
       error = error || `"${file.name}" is damaged or is not a real image. Please choose another image.`;
     } else {

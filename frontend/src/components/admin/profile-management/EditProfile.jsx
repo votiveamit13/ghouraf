@@ -67,10 +67,10 @@ export default function EditProfile() {
     if (name === "image") {
       const file = files[0];
       if (file) {
-        const allowedExtensions = ["jpg", "jpeg", "png", "webp"];
+        const allowedExtensions = ["jpg", "jpeg", "jfif", "png", "webp"];
         const ext = file.name.split(".").pop().toLowerCase();
         if (!allowedExtensions.includes(ext)) {
-          setErrors({ ...errors, image: "Only JPG, JPEG, PNG, WEBP allowed" });
+          setErrors({ ...errors, image: "Only JPG, JPEG, JFIF, PNG, WEBP allowed" });
           return;
         }
         setErrors({ ...errors, image: "" });
@@ -291,7 +291,7 @@ export default function EditProfile() {
                 <input
                   type="file"
                   name="image"
-                  accept=".jpg,.jpeg,.png,.webp"
+                  accept=".jpg,.jpeg,.jfif,.png,.webp"
                   onChange={handleChange}
                   className="form-control"
                 />

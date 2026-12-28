@@ -56,11 +56,11 @@ export default function EditAd() {
       const file = files?.[0];
       if (!file) return;
 
-      const allowed = ["jpg", "jpeg", "png", "webp"];
+      const allowed = ["jpg", "jpeg", "jfif", "png", "webp"];
       const ext = file.name.split(".").pop().toLowerCase();
 
       if (!allowed.includes(ext)) {
-        setErrors({ ...errors, image: "Only JPG, JPEG, PNG, WEBP allowed." });
+        setErrors({ ...errors, image: "Only JPG, JPEG, JFIF, PNG, WEBP allowed." });
         return;
       }
 
@@ -248,7 +248,7 @@ export default function EditAd() {
                 <input
                   type="file"
                   name="image"
-                  accept=".jpg,.jpeg,.png,.webp"
+                  accept=".jpg,.jpeg,.jfif,.png,.webp"
                   onChange={handleChange}
                   ref={fileInputRef}
                   className="form-control"

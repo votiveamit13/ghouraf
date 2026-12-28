@@ -92,7 +92,8 @@ export const createSpace = async (req, res) => {
       personalInfo,
       size: Number(size),
       furnishing: furnishing === "true",
-      smoking: smoking === "true",
+      // Left out when the owner has no preference.
+      smoking: smoking === undefined ? undefined : smoking === "true",
       roomsAvailableFor: roomsAvailableFor || req.body.rooms,
       bedrooms: Number(bedrooms),
       country,
@@ -247,7 +248,8 @@ export const getSpaces = async (req, res) => {
     }
 
     if (smoking && smoking !== "all") {
-      query.smoking = smoking === "allowed";
+      // Ads with no preference suit both choices.
+      query.smoking = { $ne: smoking !== "allowed" };
     }
 
     if (propertyType && propertyType !== "all") {

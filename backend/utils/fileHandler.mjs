@@ -4,7 +4,7 @@ import { randomBytes } from "crypto";
 import sharp from "sharp";
 
 const extensionGroups = {
-  image: [".jpg", ".jpeg", ".png", ".gif", ".webp"],
+  image: [".jpg", ".jpeg", ".jfif", ".png", ".gif", ".webp"],
   document: [".pdf", ".doc", ".docx", ".txt"],
   video: [".mp4", ".mov", ".avi"],
 };

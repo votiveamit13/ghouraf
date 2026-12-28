@@ -91,6 +91,10 @@ export default function RoomWantedAd() {
                 newValue = value;
             }
 
+            // A state or city from the old place must not stay on the ad.
+            if (name === "country") return { ...prev, country: value, state: "", city: "" };
+            if (name === "state") return { ...prev, state: value, city: "" };
+
             return { ...prev, [name]: newValue };
         });
 

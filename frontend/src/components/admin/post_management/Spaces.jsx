@@ -331,7 +331,7 @@ export default function Spaces() {
                 <p><span className=" text-black">Status:</span> {selectedPost.status}</p>
                 <p><span className=" text-black">Size:</span> {selectedPost.size} sqft</p>
                 <p><span className=" text-black">Furnishing:</span> {selectedPost.furnishing ? "Yes" : "No"}</p>
-                <p><span className=" text-black">Smoking:</span> {selectedPost.smoking ? "Allowed" : "Not Allowed"}</p>
+                <p><span className=" text-black">Smoking:</span> {selectedPost.smoking == null ? "Indifferent" : selectedPost.smoking ? "Allowed" : "Not Allowed"}</p>
                 <p><span className=" text-black">Number of bedrooms:</span> {selectedPost.bedrooms}</p>
                 <p><span className=" text-black">Location:</span> {locationString}</p>
               </div>

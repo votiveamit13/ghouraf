@@ -26,7 +26,7 @@ export default function ViewPost({ show, onClose, ad }) {
               {renderField("Personal Info", ad.personalInfo)}
               {renderField("Size", ad.size)}
               {renderField("Furnishing", ad.furnishing ? "Yes" : "No")}
-              {renderField("Smoking", ad.smoking ? "Yes" : "No")}
+              {renderField("Smoking", ad.smoking == null ? "Indifferent" : ad.smoking ? "Yes" : "No")}
               {renderField("Rooms Available For", ad.roomsAvailableFor)}
               {renderField("Bedrooms", ad.bedrooms)}
               {renderField("Country", ad.country)}

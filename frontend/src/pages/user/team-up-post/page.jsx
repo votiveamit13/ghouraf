@@ -78,7 +78,14 @@ export default function TeamUpAd() {
     const validateForm = () => {
         let newErrors = {};
 
-        if (!formData.title.trim()) newErrors.title = "Title is required";
+        const title = formData.title.trim();
+        if (!title) {
+            newErrors.title = "Title is required";
+        } else if (title.length < 3) {
+            newErrors.title = "Title should be at least 3 characters";
+        } else if (title.length > 100) {
+            newErrors.title = "Title cannot exceed 100 characters";
+        }
         if (!formData.country) newErrors.country = "Country is required";
         if (!formData.state) newErrors.state = "State is required";
         const stateCities = formData.country && formData.state ?
@@ -100,7 +107,13 @@ export default function TeamUpAd() {
         }
         if (!formData.budgetType) newErrors.budgetType = "Select budget type";
         if (!["male", "female", "other"].includes(formData.gender)) newErrors.gender = "Please select your gender";
-        if (!formData.age) newErrors.age = "Age is required";
+        if (!formData.age) {
+            newErrors.age = "Age is required";
+        } else if (Number(formData.age) < 18) {
+            newErrors.age = "Age must be at least 18";
+        } else if (Number(formData.age) > 100) {
+            newErrors.age = "Age cannot exceed 100";
+        }
         if (formData.minAge && formData.maxAge && Number(formData.minAge) > Number(formData.maxAge)) {
             newErrors.maxAge = "Maximum age must be the same as or higher than minimum age";
         }
@@ -113,7 +126,11 @@ export default function TeamUpAd() {
         if (!formData.pets) newErrors.pets = "Select pet category";
         // if (!formData.petsPreference) newErrors.petsPreference = "Select pet preference category";
         // if (!formData.roommatePref) newErrors.roommatePref = "Select roommate preference";
-        if (!formData.description.trim()) newErrors.description = "Description is required";
+        if (!formData.description.trim()) {
+            newErrors.description = "Description is required";
+        } else if (formData.description.trim().length < 5) {
+            newErrors.description = "Description must be at least 5 characters";
+        }
         if (!selectedFiles || selectedFiles.length === 0) {
             newErrors.photos = "Please upload at least one photo";
         }
@@ -169,6 +186,10 @@ export default function TeamUpAd() {
             } else {
                 newValue = value;
             }
+
+            // A state or city from the old place must not stay on the ad.
+            if (name === "country") return { ...prev, country: value, state: "", city: "" };
+            if (name === "state") return { ...prev, state: value, city: "" };
 
             return { ...prev, [name]: newValue };
         });

@@ -370,7 +370,7 @@ export default function DetailPage({ targetUserId }) {
                   </tr>
                   <tr>
                     <td className="py-1 w-40 font-medium">Smoking</td>
-                    <td>{space.smoking ? "Allowed" : "Not Allowed"}</td>
+                    <td>{space.smoking == null ? "Indifferent" : space.smoking ? "Allowed" : "Not Allowed"}</td>
                   </tr>
                 </tbody>
               </table>
@@ -434,7 +434,7 @@ export default function DetailPage({ targetUserId }) {
                   </tr>
                   <tr>
                     <td className="py-1 w-40 font-medium">Smoking</td>
-                    <td>{space.smoking ? "Allowed" : "Not Allowed"}</td>
+                    <td>{space.smoking == null ? "Indifferent" : space.smoking ? "Allowed" : "Not Allowed"}</td>
                   </tr>
                   <tr>
                     <td className="py-1 w-40 font-medium">Couples OK</td>

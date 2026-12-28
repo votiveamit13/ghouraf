@@ -336,7 +336,7 @@ export default function PostSpace() {
       const processedData = {
         ...formData,
         furnishing: formData.furnishing === "true",
-        smoking: formData.smoking === "true",
+        smoking: formData.smoking || undefined,
         bedrooms: parseInt(formData.bedrooms, 10),
         budget: parseFloat(formData.budget),
         size: parseFloat(formData.size)
@@ -347,7 +347,7 @@ export default function PostSpace() {
       Object.keys(processedData).forEach((key) => {
         if (key === "amenities") {
           processedData.amenities.forEach((a) => formPayload.append("amenities[]", a));
-        } else if (!["photos", "featuredImage"].includes(key)) {
+        } else if (!["photos", "featuredImage"].includes(key) && processedData[key] !== undefined) {
           if (key === "bedrooms" || key === "budget" || key === "size") {
             formPayload.append(key, processedData[key].toString());
           } else {
@@ -423,7 +423,7 @@ const initiatePromotionPayment = async (planId) => {
     const processedData = {
       ...formData,
       furnishing: formData.furnishing === "true",
-      smoking: formData.smoking === "true",
+      smoking: formData.smoking || undefined,
       bedrooms: parseInt(formData.bedrooms, 10),
       budget: parseFloat(formData.budget || 0),
       size: parseFloat(formData.size || 0),
@@ -434,7 +434,7 @@ const initiatePromotionPayment = async (planId) => {
         processedData.amenities.forEach((a) =>
           formPayload.append("amenities[]", a)
         );
-      } else if (!["photos", "featuredImage"].includes(key)) {
+      } else if (!["photos", "featuredImage"].includes(key) && processedData[key] !== undefined) {
         formPayload.append(key, processedData[key]);
       }
     });
@@ -923,7 +923,7 @@ const initiatePromotionPayment = async (planId) => {
               <div className="mb-2"><strong>Personal Info:</strong> {formData.personalInfo}</div>
               <div className="mb-2"><strong>Size:</strong> {formData.size} m²</div>
               <div className="mb-2"><strong>Furnishing:</strong> {formData.furnishing === "true" ? "Yes" : "No"}</div>
-              <div className="mb-2"><strong>Smoking:</strong> {formData.smoking === "true" ? "Allowed" : "Not Allowed"}</div>
+              <div className="mb-2"><strong>Smoking:</strong> {formData.smoking === "" ? "Indifferent" : formData.smoking === "true" ? "Allowed" : "Not Allowed"}</div>
               <div className="mb-2"><strong>Rooms available for:</strong> {formData.roomsAvailableFor}</div>
               <div className="mb-2"><strong>Bedrooms:</strong> {formData.bedrooms}</div>
               <div className="mb-2"><strong>Country:</strong> {countries.find(c => c.isoCode === formData.country)?.name}</div>

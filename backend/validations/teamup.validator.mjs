@@ -3,7 +3,11 @@ import budgetType from "../constants/budget.type.mjs";
 import roomAvailableForType from "../constants/roomAvailableFor.type.mjs";
 
 export const createTeamUpSchema = Joi.object({
-  title: Joi.string().trim().required(),
+  title: Joi.string().trim().min(3).max(100).required().messages({
+    "string.empty": "Title is required",
+    "string.min": "Title should be at least 3 characters",
+    "string.max": "Title cannot exceed 100 characters",
+  }),
 
   country: Joi.string().required(),
   state: Joi.string().required(),
@@ -24,7 +28,10 @@ export const createTeamUpSchema = Joi.object({
 
   firstName: Joi.string().required(),
   lastName: Joi.string().required(),
-  age: Joi.number().integer().min(0).optional(),
+  age: Joi.number().integer().min(18).max(100).optional().messages({
+    "number.min": "Age must be at least 18",
+    "number.max": "Age cannot exceed 100",
+  }),
 
   gender: Joi.string().valid(...roomAvailableForType, "other").required(),
 
@@ -43,7 +50,8 @@ petsPreference: Joi.boolean().allow("", null),
 
   // roommatePref: Joi.string().valid(...roomAvailableForType).required(),
 
-  description: Joi.string().trim().required().messages({
+  description: Joi.string().trim().min(5).required().messages({
+    "string.min": "Description must be at least 5 characters",
     "string.empty": "Description is required",
     "any.required": "Description is required",
   }),
