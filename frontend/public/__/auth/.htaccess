@@ -1,0 +1,5 @@
+# Firebase login pages, served from ghouraf.com.
+# Firebase opens them without ".html", so map those addresses to the files.
+RewriteEngine On
+RewriteBase /__/auth/
+RewriteRule ^(handler|iframe|links)$ $1.html [L]
