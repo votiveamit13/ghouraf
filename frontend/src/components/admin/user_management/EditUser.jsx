@@ -6,6 +6,7 @@ import { useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import defaultImage from "assets/img/ghouraf/default-avatar.png";
+import { useErrorFocus } from "utils/postForm";
 
 export default function EditUser() {
   const { state } = useLocation();
@@ -34,6 +35,8 @@ export default function EditUser() {
   });
 
   const [photo, setPhoto] = useState(null);
+  const [mobileError, setMobileError] = useState("");
+  const focusFirstError = useErrorFocus();
 
   if (!user) return <p>No user selected</p>;
 
@@ -70,6 +73,11 @@ export default function EditUser() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (formData.mobile && !/^[0-9]{6,16}$/.test(formData.mobile)) {
+      setMobileError("Mobile number must be 6 to 16 digits");
+      focusFirstError({ mobile: true });
+      return;
+    }
     setIsSaving(true);
 
     try {
@@ -161,8 +169,12 @@ export default function EditUser() {
               </div>
               <div className="col-md-6 mb-4">
                 <label className="form-label">Mobile</label>
-                <input type="text" className="form-control" name="mobile" value={formData.mobile}
-                  onChange={handleChange} />
+                <input type="text" className={`form-control ${mobileError ? "!border-red-500" : ""}`} name="mobile" value={formData.mobile}
+                  onChange={(e) => {
+                    handleChange(e);
+                    setMobileError("");
+                  }} />
+                {mobileError && <p className="text-red-500 text-sm mt-1">{mobileError}</p>}
               </div>
               <div className="col-md-4 mb-4">
                 <label className="form-label">Current Password</label>

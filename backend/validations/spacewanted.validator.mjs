@@ -109,10 +109,10 @@ moveInDate: Joi.string().allow('').optional(),
     }),
 
   gender: Joi.string()
-    .valid("male", "female")
+    .valid("male", "female", "other")
     .required()
     .messages({
-      "any.only": "Gender must be either 'male' or 'female'",
+      "any.only": "Gender must be 'male', 'female' or 'other'",
       "string.empty": "Gender is required",
     }),
 

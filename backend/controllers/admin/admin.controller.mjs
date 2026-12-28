@@ -20,6 +20,7 @@ import Newsletter from "../../models/Newsletter.mjs";
 import { dbAdmin } from "../../config/firebase.mjs";
 import { sendEmail } from "../../utils/email.mjs";
 import PromotionOption from "../../models/PromotionOption.mjs";
+import { MOBILE_PATTERN, MOBILE_MESSAGE } from "../../validations/profile.validator.mjs";
 
 const modelMap = {
   Space,
@@ -205,6 +206,10 @@ export const updateUserDetails = async (req, res) => {
       await authAdmin.updateUser(user.firebaseUid, {
         displayName: `${firstName} ${lastName}`.trim(),
       });
+    }
+
+    if (req.body.mobile && !MOBILE_PATTERN.test(req.body.mobile)) {
+      return res.status(422).json({ message: MOBILE_MESSAGE, errors: { mobile: [MOBILE_MESSAGE] } });
     }
 
     const allowed = [

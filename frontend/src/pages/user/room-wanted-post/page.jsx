@@ -6,6 +6,14 @@ import { toast } from "react-toastify";
 import { FaTimes } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "context/AuthContext";
+import {
+    IMAGE_ACCEPT,
+    checkImages,
+    getAuthToken,
+    getFieldErrors,
+    getSubmitErrorMessage,
+    useErrorFocus,
+} from "utils/postForm";
 
 export default function RoomWantedAd() {
     const { user } = useAuth();
@@ -39,6 +47,7 @@ export default function RoomWantedAd() {
     });
     const [images, setImages] = useState([]);
     const [errors, setErrors] = useState({});
+    const focusFirstError = useErrorFocus();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const countries = Country.getAllCountries();
     const cities = useMemo(() => {
@@ -90,13 +99,25 @@ export default function RoomWantedAd() {
 
 
 
-    const handleImageChange = (e) => {
-        const newFiles = Array.from(e.target.files);
-        setImages((prev) => [...prev, ...newFiles]);
+    const handleImageChange = async (e) => {
+        const files = Array.from(e.target.files);
+        e.target.value = "";
+        if (!files.length) return;
+
+        const { valid, error } = await checkImages(files);
+        setImages((prev) => [...prev, ...valid]);
+        setErrors((prev) => ({ ...prev, photos: error }));
     };
 
     const handleRemoveImage = (index) => {
         setImages((prev) => prev.filter((_, i) => i !== index));
+    };
+
+    // Errors belong next to their fields, so leave the preview to show them.
+    const showErrors = (fieldErrors) => {
+        setErrors(fieldErrors);
+        setIsPreview(false);
+        focusFirstError(fieldErrors);
     };
 
     const validateForm = () => {
@@ -104,20 +125,24 @@ export default function RoomWantedAd() {
 
         if (!formData.title?.trim()) {
             newErrors.title = "Title is required";
-        } else if (formData.title.length < 3) {
+        } else if (formData.title.trim().length < 3) {
             newErrors.title = "Title should be at least 3 characters";
-        } else if (formData.title.length > 100) {
+        } else if (formData.title.trim().length > 100) {
             newErrors.title = "Title cannot exceed 100 characters";
         }
 
         if (!formData.description?.trim()) {
             newErrors.description = "Description is required";
-        } else if (formData.description.length < 5) {
+        } else if (formData.description.trim().length < 5) {
             newErrors.description = "Description must be at least 5 characters";
         }
 
         if (!formData.propertyType) newErrors.propertyType = "Space Wanted Type is required";
-        if (!formData.roomSize) newErrors.roomSize = "Minimum Space Size is required";
+        if (!formData.roomSize) {
+            newErrors.roomSize = "Minimum Space Size is required";
+        } else if (Number(formData.roomSize) <= 0) {
+            newErrors.roomSize = "Minimum Space Size must be greater than 0";
+        }
 
         if (!formData.country) newErrors.country = "Country is required";
         if (!formData.state) newErrors.state = "State is required";
@@ -135,7 +160,7 @@ export default function RoomWantedAd() {
         } else if (Number(formData.budget) <= 0) {
             newErrors.budget = "Budget must be greater than 0";
         } else if (Number(formData.budget) > 100000) {
-            newErrors.budget = "Budget cannot exceed 1,00,000";
+            newErrors.budget = "Budget cannot exceed 100,000";
         }
 
         if (!formData.budgetType) newErrors.budgetType = "Budget Type is required";
@@ -151,18 +176,18 @@ export default function RoomWantedAd() {
         } else if (formData.age > 100) {
             newErrors.age = "Age cannot exceed 100";
         }
-        if (!["male", "female"].includes(formData.gender)) {
-            newErrors.gender = "Gender must be either 'male' or 'female'";
+        if (!["male", "female", "other"].includes(formData.gender)) {
+            newErrors.gender = "Please select your gender";
         }
         if (!["Student", "Professional"].includes(formData.occupation)) {
-            newErrors.occupation = "Occupation must be 'Student' or 'Professional'";
+            newErrors.occupation = "Please select your occupation";
         }
 
         if (!["Yes", "No", "Sometimes"].includes(formData.smoke)) {
-            newErrors.smoke = "Smoke must be 'Yes', 'No' 'Sometimes'";
+            newErrors.smoke = "Please select whether you smoke";
         }
         if (!["Yes", "No"].includes(formData.pets)) {
-            newErrors.pets = "Pets must be 'Yes' or 'No'";
+            newErrors.pets = "Please select whether you have pets";
         }
 
         // const allowedRoommatePrefs = ["any gender", "male", "female"];
@@ -170,16 +195,12 @@ export default function RoomWantedAd() {
         //     newErrors.roommatePref = `Roommate Preference must be one of: ${allowedRoommatePrefs.join(", ")}`;
         // }
 
-        if (images.length) {
-            images.forEach((img, i) => {
-                if (!img.name) {
-                    newErrors[`photos_${i}`] = "Photo file is required";
-                }
-            });
+        if (Object.keys(newErrors).length > 0) {
+            showErrors(newErrors);
+            return false;
         }
-
-        setErrors(newErrors);
-        return Object.keys(newErrors).length === 0;
+        setErrors({});
+        return true;
     };
 
 
@@ -207,10 +228,7 @@ export default function RoomWantedAd() {
     }, [formData.country, formData.state, formData.city]);
 
     const handleSubmit = async () => {
-        if (!validateForm()) {
-            toast.error("Please fix the errors in the form");
-            return;
-        }
+        if (!validateForm()) return;
 
         setIsSubmitting(true);
 
@@ -225,7 +243,7 @@ export default function RoomWantedAd() {
         images.forEach((file) => formDataToSend.append("photos", file));
 
         try {
-            const token = localStorage.getItem("token");
+            const token = await getAuthToken();
             const res = await fetch(`${apiUrl}createspacewanted`, {
                 method: "POST",
                 headers: {
@@ -234,7 +252,7 @@ export default function RoomWantedAd() {
                 body: formDataToSend,
             });
 
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
             if (res.ok) {
                 toast.success("Ad posted successfully!");
                 navigate("/user/thank-you", {
@@ -246,14 +264,15 @@ export default function RoomWantedAd() {
                     },
                 });
             } else {
-                if (data.errors && Array.isArray(data.errors)) {
-                    data.errors.forEach((err) => toast.error(err));
+                const fieldErrors = getFieldErrors(data);
+                if (fieldErrors) {
+                    showErrors(fieldErrors);
                 } else {
-                    toast.error(data.message || "Something went wrong!");
+                    toast.error(getSubmitErrorMessage(res.status, data));
                 }
             }
         } catch (err) {
-            toast.error("Something went wrong. Check console.");
+            toast.error(getSubmitErrorMessage());
             console.error(err);
         } finally {
             setIsSubmitting(false);
@@ -261,7 +280,7 @@ export default function RoomWantedAd() {
     };
 
     const getInputClass = (field) =>
-        `w-full border-[1px] rounded-[14px] form-control`;
+        `w-full border-[1px] rounded-[14px] form-control ${errors[field] ? "!border-red-500" : ""}`;
 
     return (
         <div className="min-h-screen bg-gray-50 flex flex-col">
@@ -583,13 +602,17 @@ export default function RoomWantedAd() {
 
                                 <div>
                                     <label className="block text-gray-700 mb-1">Gender</label>
-                                    <input
-                                        type="text"
+                                    <select
+                                        className={getInputClass("gender")}
                                         name="gender"
                                         value={formData.gender}
                                         onChange={handleChange}
-                                        className={getInputClass("gender")}
-                                    />
+                                    >
+                                        <option value="">Select</option>
+                                        <option value="male">Male</option>
+                                        <option value="female">Female</option>
+                                        <option value="other">Other</option>
+                                    </select>
                                     {errors.gender && <p className="text-red-500 text-sm mt-1">{errors.gender}</p>}
                                 </div>
 
@@ -701,11 +724,12 @@ export default function RoomWantedAd() {
 
                                 <div className="md:col-span-2 mb-4">
                                     <label className="block text-gray-700 mb-1">Upload Photos</label>
-                                    <div className="flex items-center gap-4 border-[1px] border-[#D7D7D7] w-full md:w-1/2 rounded-[14px] relative overflow-hidden">
+                                    <div className={`flex items-center gap-4 border-[1px] border-[#D7D7D7] w-full md:w-1/2 rounded-[14px] relative overflow-hidden ${errors.photos ? "!border-red-500" : ""}`}>
                                         <input
                                             type="file"
+                                            name="photos"
                                             multiple
-                                            accept="image/*"
+                                            accept={IMAGE_ACCEPT}
                                             onChange={handleImageChange}
                                             className="absolute inset-0 opacity-0 cursor-pointer z-10"
                                         />
@@ -718,6 +742,7 @@ export default function RoomWantedAd() {
                                                 : "No file chosen"}
                                         </span>
                                     </div>
+                                    {errors.photos && <p className="text-red-500 text-sm mt-1">{errors.photos}</p>}
                                     {images.length > 0 && (
                                         <div className="flex flex-wrap gap-2 mt-3">
                                             {images.map((img, i) => (

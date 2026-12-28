@@ -2,19 +2,22 @@ import React, { useState, useRef } from "react";
 import { FiEdit } from "react-icons/fi";
 import { FaArrowRightLong } from "react-icons/fa6";
 import defaultImage from "assets/img/ghouraf/default-avatar.png";
+import { IMAGE_ACCEPT, checkImages, useErrorFocus } from "utils/postForm";
 
 export default function ProfileEdit({ initialData, onSave }) {
   const [editMode, setEditMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [formData, setFormData] = useState({
+  const getInitialForm = () => ({
     ...initialData,
     gender: initialData.gender || "male",
     dob: initialData.dob ? initialData.dob.split("T")[0] : "",
     age: initialData.dob ? calculateAge(initialData.dob) : initialData.age,
   });
+  const [formData, setFormData] = useState(getInitialForm);
   const [previewImage, setPreviewImage] = useState(initialData.photo);
   const [errors, setErrors] = useState({});
   const fileInputRef = useRef(null);
+  const focusFirstError = useErrorFocus();
 
   function isAtLeast12YearsOld(dobString) {
   if (!dobString) return false;
@@ -67,12 +70,30 @@ export default function ProfileEdit({ initialData, onSave }) {
     setErrors({ ...errors, [name]: "" });
   };
 
-  const handleImageChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      setFormData({ ...formData, photo: file });
-      setPreviewImage(URL.createObjectURL(file));
+  const handleImageChange = async (e) => {
+    const files = Array.from(e.target.files);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const { valid, error } = await checkImages(files);
+    if (valid.length) {
+      setFormData((prev) => ({ ...prev, photo: valid[0], removePhoto: false }));
+      setPreviewImage(URL.createObjectURL(valid[0]));
     }
+    setErrors((prev) => ({ ...prev, photo: error }));
+  };
+
+  const handleRemovePhoto = () => {
+    setFormData((prev) => ({ ...prev, photo: "", removePhoto: true }));
+    setPreviewImage("");
+    setErrors((prev) => ({ ...prev, photo: "" }));
+  };
+
+  const handleCancel = () => {
+    setFormData(getInitialForm());
+    setPreviewImage(initialData.photo);
+    setErrors({});
+    setEditMode(false);
   };
 
   const validate = () => {
@@ -84,8 +105,8 @@ export default function ProfileEdit({ initialData, onSave }) {
 
     if (!formData.mobile) {
       newErrors.mobile = "Mobile number is required";
-    } else if (!/^[0-9]{10}$/.test(formData.mobile)) {
-      newErrors.mobile = "Enter a valid 10-digit mobile number";
+    } else if (!/^[0-9]{6,16}$/.test(formData.mobile)) {
+      newErrors.mobile = "Mobile number must be 6 to 16 digits";
     }
 
     if (!formData.dob) {
@@ -95,6 +116,7 @@ export default function ProfileEdit({ initialData, onSave }) {
   }
 
     setErrors(newErrors);
+    focusFirstError(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -103,8 +125,8 @@ export default function ProfileEdit({ initialData, onSave }) {
     if (!validate()) return;
     setIsSaving(true);
     try {
-      await onSave(formData);
-      setEditMode(false);
+      const saved = await onSave(formData);
+      if (saved) setEditMode(false);
     } finally {
       setIsSaving(false);
     }
@@ -139,7 +161,7 @@ export default function ProfileEdit({ initialData, onSave }) {
                 <input
                   type="file"
                   ref={fileInputRef}
-                  accept="image/*"
+                  accept={IMAGE_ACCEPT}
                   className="hidden"
                   onChange={handleImageChange}
                 />
@@ -153,10 +175,22 @@ export default function ProfileEdit({ initialData, onSave }) {
               </>
             )}
           </div>
-          <span className="font-medium text-[18px] text-black">
-            Your Profile Photo
-          </span>
+          <div>
+            <span className="font-medium text-[18px] text-black">
+              Your Profile Photo
+            </span>
+            {editMode && previewImage && (
+              <button
+                type="button"
+                onClick={handleRemovePhoto}
+                className="block text-red-500 text-sm mt-1 underline"
+              >
+                Remove photo
+              </button>
+            )}
+          </div>
         </div>
+        {errors.photo && <p className="text-red-500 text-[12px] mb-2">{errors.photo}</p>}
 
         <div className="flex items-center gap-4 text-[16px] text-black mb-2">
           <label className="font-medium w-32">Gender:</label>
@@ -208,7 +242,7 @@ export default function ProfileEdit({ initialData, onSave }) {
                   setErrors({ ...errors, mobile: "" });
                 }}
                 className={`form-control ${errors.mobile ? "border-red-500" : ""}`}
-                maxLength={10}
+                maxLength={16}
               />
             ) : (
               <span>{formData.mobile}</span>
@@ -264,7 +298,7 @@ export default function ProfileEdit({ initialData, onSave }) {
                 )}
               </button>
               <button
-                onClick={() => setEditMode(false)}
+                onClick={handleCancel}
                 disabled={isSaving}
                 className="bg-gray-400 text-white px-4 py-2 rounded-[12px]"
               >

@@ -255,7 +255,8 @@ export const getSpaces = async (req, res) => {
     }
 
     if (roomAvailable && roomAvailable !== "any") {
-      query.roomsAvailableFor = roomAvailable;
+      // A room open to any gender also suits someone looking for male or female.
+      query.roomsAvailableFor = { $in: [roomAvailable, "any gender"] };
     }
 
     if (bedrooms && bedrooms !== "Any") {
@@ -849,6 +850,20 @@ export const getMyAds = async (req, res) => {
 };
 
 
+// Fields the owner cannot set directly when editing an ad.
+const PROTECTED_AD_FIELDS = [
+  "_id", "__v", "user", "postCategory", "status", "available", "is_deleted",
+  "reportsCount", "teamUpsCount", "promotion", "createdAt", "updatedAt",
+  "photos", "featuredImage",
+];
+
+const pickEditableFields = (Model, body) =>
+  Object.fromEntries(
+    Object.keys(Model.schema.paths)
+      .filter((key) => !PROTECTED_AD_FIELDS.includes(key) && body[key] !== undefined)
+      .map((key) => [key, body[key]])
+  );
+
 export const updateAd = async (req, res) => {
   try {
     const { id } = req.params;
@@ -869,7 +884,10 @@ export const updateAd = async (req, res) => {
         return res.status(400).json({ message: "Invalid post category" });
     }
 
-    const updatedData = { ...req.body };
+    const ownsAd = await Model.exists({ _id: id, user: req.user._id });
+    if (!ownsAd) return res.status(404).json({ message: "Ad not found" });
+
+    const updatedData = pickEditableFields(Model, req.body);
 
     if (postCategory === "Space") {
       if (req.files?.featuredImage?.[0]) {
@@ -930,7 +948,7 @@ export const updateAd = async (req, res) => {
     }
 
     updatedData.status = "inactive";
-    const updatedAd = await Model.findByIdAndUpdate(id, updatedData, {
+    const updatedAd = await Model.findOneAndUpdate({ _id: id, user: req.user._id }, updatedData, {
       new: true,
       runValidators: true
     });
@@ -963,8 +981,8 @@ export const updateAdAvailability = async (req, res) => {
 
     const models = [Space, SpaceWanted, TeamUp];
     for (const Model of models) {
-      updatedAd = await Model.findByIdAndUpdate(
-        id,
+      updatedAd = await Model.findOneAndUpdate(
+        { _id: id, user: req.user._id },
         { available },
         { new: true }
       );
@@ -995,8 +1013,8 @@ export const deleteAd = async (req, res) => {
 
     const models = [Space, SpaceWanted, TeamUp];
     for (const Model of models) {
-      deletedAd = await Model.findByIdAndUpdate(
-        id,
+      deletedAd = await Model.findOneAndUpdate(
+        { _id: id, user: req.user._id },
         { is_deleted },
         { new: true }
       );
@@ -1023,8 +1041,13 @@ export const createSpaceWanted = async (req, res) => {
   try {
     const { error } = createSpaceWantedSchema.validate(req.body, { abortEarly: false });
     if (error) {
-      const errors = error.details.map((err) => err.message);
-      return res.status(400).json({ success: false, errors });
+      const errors = {};
+      error.details.forEach((err) => {
+        const key = err.path.join(".");
+        if (!errors[key]) errors[key] = [];
+        errors[key].push(err.message);
+      });
+      return res.status(422).json({ success: false, message: error.details[0].message, errors });
     }
 
     const { user } = req;

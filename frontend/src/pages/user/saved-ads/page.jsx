@@ -256,7 +256,7 @@ const SavedCard = React.memo(function SavedCard({ ad, post, locationString, onRe
             </p>
 
             <p className="font-semibold text-[15px] sm:text-[18px]">
-              ₹{post?.budget} / {post?.budgetType}
+              ${post?.budget} / {post?.budgetType}
             </p>
 
             <p className="text-[15px] sm:text-[18px] leading-[1.7rem] line-clamp-2">
