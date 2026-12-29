@@ -16,6 +16,11 @@ const AdSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    // Optional: shown on phones instead of `image`.
+    mobileImage: {
+      type: String,
+      default: "",
+    },
     status: {
       type: String,
       enum: ["active", "inactive"],

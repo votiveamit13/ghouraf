@@ -3,6 +3,7 @@ import { FaArrowRightLong, FaArrowLeftLong } from "react-icons/fa6";
 import { Country, State, City } from "country-state-city";
 import locales from "locale-codes";
 import { toast } from "react-toastify";
+import { PublishErrors, SkipImage } from "components/user/PublishErrors";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "context/AuthContext";
 import {
@@ -20,6 +21,8 @@ export default function TeamUpAd() {
     const navigate = useNavigate();
     const [isPreview, setIsPreview] = useState(false);
     const [errors, setErrors] = useState({});
+    const [imageError, setImageError] = useState();
+    const [publishErrors, setPublishErrors] = useState(null);
     const focusFirstError = useErrorFocus();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const initialFormData = {
@@ -68,8 +71,9 @@ export default function TeamUpAd() {
     }, [user]);
 
 
-    // Errors belong next to their fields, so leave the preview to show them.
+    // Leaves the preview and shows the errors next to their fields.
     const showErrors = (fieldErrors) => {
+        setPublishErrors(null);
         setErrors(fieldErrors);
         setIsPreview(false);
         focusFirstError(fieldErrors);
@@ -134,6 +138,8 @@ export default function TeamUpAd() {
         if (!selectedFiles || selectedFiles.length === 0) {
             newErrors.photos = "Please upload at least one photo";
         }
+        // A refused image stays an error until it is replaced or skipped.
+        if (imageError) newErrors.photos = imageError;
         return newErrors;
     };
 
@@ -199,14 +205,21 @@ export default function TeamUpAd() {
 
 
 
+    const showImageError = (error) => {
+        setImageError(error);
+        setErrors((prev) => ({ ...prev, photos: error }));
+    };
+
     const handleFileChange = async (e) => {
         const files = Array.from(e.target.files);
         e.target.value = "";
         if (!files.length) return;
 
         const { valid, error } = await checkImages(files);
-        setSelectedFiles(valid);
-        setErrors((prev) => ({ ...prev, photos: error }));
+        if (valid.length) setSelectedFiles(valid);
+        showImageError(error);
+        // The check may finish after a quick click on Preview.
+        if (error) setIsPreview(false);
     };
 
     const handlePreview = () => {
@@ -222,10 +235,8 @@ export default function TeamUpAd() {
 
     const handleSubmit = async () => {
         const validationErrors = validateForm();
-        if (Object.keys(validationErrors).length > 0) {
-            showErrors(validationErrors);
-            return;
-        }
+        setPublishErrors(validationErrors);
+        if (Object.keys(validationErrors).length > 0) return;
 
         setIsSubmitting(true);
         try {
@@ -267,11 +278,7 @@ Object.keys(formData).forEach(key => {
             if (!res.ok) {
                 console.error("Publish error:", data);
                 const fieldErrors = getFieldErrors(data);
-                if (fieldErrors) {
-                    showErrors(fieldErrors);
-                } else {
-                    toast.error(getSubmitErrorMessage(res.status, data));
-                }
+                setPublishErrors(fieldErrors || { general: getSubmitErrorMessage(res.status, data) });
             } else {
                 toast.success("Ad submitted successfully!");
                 navigate("/user/thank-you", {
@@ -287,7 +294,7 @@ Object.keys(formData).forEach(key => {
             }
         } catch (err) {
             console.error("Submit error:", err);
-            toast.error(getSubmitErrorMessage());
+            setPublishErrors({ general: getSubmitErrorMessage() });
         } finally {
             setIsSubmitting(false);
         }
@@ -355,14 +362,22 @@ Object.keys(formData).forEach(key => {
                                 <div>
                                     <h3 className="text-lg font-semibold mb-2 text-[#565ABF]">Ad Details (Optional)</h3>
                                     <p><strong>Description:</strong> {formData.description || "N/A"}</p>
-                                    <p><strong>Buddy Up Description:</strong> {formData.buddyDescription || "N/A"}</p>
+                                    <p><strong>Who I'd Like to Team Up With:</strong> {formData.buddyDescription || "N/A"}</p>
                                 </div>
                             </div>
                         </div>
 
+                        <PublishErrors
+                            errors={publishErrors}
+                            onFix={publishErrors?.general ? undefined : () => showErrors(publishErrors)}
+                        />
+
                         <div className="flex justify-between mt-5 mb-5">
                             <button
-                                onClick={() => setIsPreview(false)}
+                                onClick={() => {
+                                    setIsPreview(false);
+                                    setPublishErrors(null);
+                                }}
                                 className="bg-gray-300 text-black font-medium px-4 py-3 rounded-[6px] flex items-center gap-2"
                             >
                                 <FaArrowLeftLong /> Back to Edit
@@ -607,6 +622,7 @@ Object.keys(formData).forEach(key => {
 
                                     </div>
                                     {errors.photos && <p className="text-red-500 text-sm mt-1">{errors.photos}</p>}
+                                    <SkipImage show={selectedFiles.length > 0 && imageError} onSkip={() => showImageError()} />
                                 </div>
 
                             </div>
@@ -856,7 +872,7 @@ Object.keys(formData).forEach(key => {
                                     <textarea
                                         className={getInputClass("description")}
                                         name="description"
-                                        placeholder="Please write about yourself..."
+                                        placeholder="Tell others about yourself, your lifestyle, and your interests."
                                         rows={5}
                                         value={formData.description}
                                         onChange={handleChange}
@@ -864,11 +880,11 @@ Object.keys(formData).forEach(key => {
                                     {errors.description && <p className="text-red-500 text-sm mt-1">{errors.description}</p>}
                                 </div>
                                 <div>
-                                    <label className="block text-gray-700 mb-1">Buddy Up (additional description)</label>
+                                    <label className="block text-gray-700 mb-1">Who I'd Like to Team Up With</label>
                                     <textarea
                                         className={getInputClass("buddyDescription")}
                                         name="buddyDescription"
-                                        placeholder="Enter your description..."
+                                        placeholder="Describe the people you'd like to meet and the interests, activities, or goals you'd like to have in common."
                                         rows={5}
                                         value={formData.buddyDescription}
                                         onChange={handleChange}

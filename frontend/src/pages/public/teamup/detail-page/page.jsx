@@ -271,7 +271,7 @@ export default function TeamUpDetailPage() {
                             <p className="text-black text-[16px] whitespace-pre-line">{teamup.description}</p>
                             {teamup.buddyDescription?.trim() && (
                                 <>
-                                    <h5 className="text-[16px] text-black font-semibold mt-3 mb-1">Buddy Up</h5>
+                                    <h5 className="text-[16px] text-black font-semibold mt-3 mb-1">Who I'd Like to Team Up With</h5>
                                     <p className="text-black text-[16px] whitespace-pre-line">{teamup.buddyDescription}</p>
                                 </>
                             )}

@@ -11,7 +11,7 @@ export default function LookingFor() {
         <div className="flex flex-col lg:flex-row items-center justify-between bg-[#565ABF] text-white rounded-[16px] p-5 w-full md:w-[500px]">
           <div className="w-full lg:w-2/3 lg:text-left">
             <h3 className="text-[20px] text-white font-semibold mb-3">
-              Looking For The <br /> New Room?
+              Looking for Your <br /> New Space?
             </h3>
             {/* <p className="text-sm mb-3">
               Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut.
@@ -34,7 +34,7 @@ export default function LookingFor() {
         <div className="flex flex-col lg:flex-row items-center justify-between bg-[#A321A6] text-white rounded-[16px] p-5 w-full md:w-[500px]">
           <div className="w-full lg:w-2/3 lg:text-left">
             <h3 className="text-lg text-white font-semibold mb-3">
-              Want To Add <br /> Your Property?
+              Have a Property <br /> to List?
             </h3>
             {/* <p className="text-sm mb-3">
               Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut.

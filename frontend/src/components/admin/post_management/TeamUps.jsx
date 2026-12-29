@@ -380,7 +380,7 @@ const locationString = selectedPost
                             )}
                             {selectedPost.buddyDescription && (
                                 <div>
-                                    <h3 className="mb-2 text-black">Buddy Up Description</h3>
+                                    <h3 className="mb-2 text-black">Who I'd Like to Team Up With</h3>
                                     <p className="text-gray-600">{selectedPost.buddyDescription}</p>
                                 </div>
                             )}

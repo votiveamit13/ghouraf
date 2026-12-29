@@ -85,15 +85,16 @@ export default function WelcomeToGhouraf() {
             Welcome to <span className="text-[#A321A6]">Ghouraf.</span>
           </h2>
           <h3 className="text-lg font-semibold mb-4 text-black">
-            Created by Flatmates <br /> for Flatmates
+            Making Space for Everyone.
           </h3>
+          <p className="mb-3 leading-relaxed text-[#1A1A1A]">
+            Founded in 2019, Ghouraf was created to address one of Lebanon’s growing challenges: access to decent and affordable housing.
+          </p>
+          <p className="mb-3 leading-relaxed text-[#1A1A1A]">
+            We believe everyone deserves a place to call home, where they can live comfortably, pursue their dreams, and better navigate the growing demands and challenges of everyday life.
+          </p>
           <p className="mb-5 leading-relaxed text-[#1A1A1A]">
-            Ghouraf was found in 2019 to help fight the housing crisis in
-            Lebanon. We hope to give people the ability to live their dreams
-            more comfortably as they better adapt to the growing demands,
-            concerns and changes of the world. Our goal is to help people to
-            find more affordable and decent places to live in. Welcome to the
-            platform.
+            Our mission is to ease that burden by making housing more accessible and affordable, helping people find stability, comfort, and the freedom to focus on what truly matters.
           </p>
 
           <div className="flex lg:flex-row md:flex-col flex-col items-start gap-6">

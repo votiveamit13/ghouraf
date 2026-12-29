@@ -10,6 +10,7 @@ import { Country, State, City } from "country-state-city";
 import { Numbers } from "../../../constants/numbers";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { PublishErrors, SkipImage } from "components/user/PublishErrors";
 import { useNavigate } from "react-router-dom";
 import PromoteAdModal from "components/user/PromoteAd";
 import { loadStripe } from "@stripe/stripe-js";
@@ -85,7 +86,7 @@ function StepHeader({ step }) {
 
 const STEP_2_FIELDS = ["description", "amenities", "featuredImage", "photos"];
 
-const validateStep2 = (formData, featured) => {
+const validateStep2 = (formData, featured, imageErrors) => {
   const stepErrors = {};
 
   if (!formData.description?.trim()) {
@@ -96,6 +97,10 @@ const validateStep2 = (formData, featured) => {
   if (!featured) {
     stepErrors.featuredImage = ["Featured image is required"];
   }
+  // A refused image stays an error until it is replaced or skipped.
+  Object.keys(imageErrors).forEach((name) => {
+    if (imageErrors[name]) stepErrors[name] = [imageErrors[name]];
+  });
 
   return stepErrors;
 };
@@ -107,6 +112,8 @@ export default function PostSpace() {
   const [featured, setFeatured] = useState(null);
   const [previewMode, setPreviewMode] = useState(false);
   const [errors, setErrors] = useState({});
+  const [imageErrors, setImageErrors] = useState({});
+  const [publishErrors, setPublishErrors] = useState(null);
   const focusFirstError = useErrorFocus();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const apiUrl = process.env.REACT_APP_API_URL;
@@ -181,29 +188,28 @@ export default function PostSpace() {
     return stepErrors;
   };
 
-  // Shows the errors on the step that holds the fields, never on the preview.
+  // Shows the errors on the step that holds the fields.
   const showErrors = (fieldErrors) => {
     const onStep1 = Object.keys(fieldErrors).some((name) => !STEP_2_FIELDS.includes(name));
+    setPublishErrors(null);
     setErrors(fieldErrors);
     setStep(onStep1 ? 1 : 2);
     focusFirstError(fieldErrors);
   };
 
   const isReadyToPublish = () => {
-    const allErrors = { ...validateStep1(formData), ...validateStep2(formData, featured) };
+    const allErrors = { ...validateStep1(formData), ...validateStep2(formData, featured, imageErrors) };
+    setPublishErrors(allErrors);
     if (!hasErrors(allErrors)) return true;
-    showErrors(allErrors);
     return false;
   };
 
   const handleSubmitError = (err) => {
     console.error("Publish error:", err.response?.data || err);
     const fieldErrors = getFieldErrors(err.response?.data);
-    if (fieldErrors) {
-      showErrors(fieldErrors);
-    } else {
-      toast.error(getSubmitErrorMessage(err.response?.status, err.response?.data));
-    }
+    setPublishErrors(
+      fieldErrors || { general: getSubmitErrorMessage(err.response?.status, err.response?.data) }
+    );
   };
 
   const handleChange = (eOrName, value) => {
@@ -257,6 +263,13 @@ export default function PostSpace() {
     setErrors((prev) => ({ ...prev, [name]: undefined }));
   };
 
+  const setImageError = (name, error) => {
+    setImageErrors((prev) => ({ ...prev, [name]: error }));
+    setErrors((prev) => ({ ...prev, [name]: error && [error] }));
+    // The check may finish after a quick click on Next.
+    if (error) setStep((s) => Math.min(s, 2));
+  };
+
   const handleFeaturedUpload = async (e) => {
     const files = Array.from(e.target.files);
     e.target.value = "";
@@ -264,7 +277,7 @@ export default function PostSpace() {
 
     const { valid, error } = await checkImages(files);
     if (valid.length) setFeatured(valid[0]);
-    setErrors((prev) => ({ ...prev, featuredImage: error && [error] }));
+    setImageError("featuredImage", error);
   };
 
   const handlePhotoUpload = async (e) => {
@@ -274,7 +287,7 @@ export default function PostSpace() {
 
     const { valid, error } = await checkImages(files);
     setPhotos((prev) => [...prev, ...valid]);
-    setErrors((prev) => ({ ...prev, photos: error && [error] }));
+    setImageError("photos", error);
   };
 
   const removePhoto = (index) => {
@@ -293,7 +306,7 @@ export default function PostSpace() {
         stepErrors = validateStep1(formData);
         break;
       case 2:
-        stepErrors = validateStep2(formData, featured);
+        stepErrors = validateStep2(formData, featured, imageErrors);
         break;
       default:
         break;
@@ -311,6 +324,7 @@ export default function PostSpace() {
   const prev = () => {
     setStep((s) => Math.max(1, s - 1));
     setErrors({});
+    setPublishErrors(null);
   };
 
   useEffect(() => {
@@ -842,6 +856,7 @@ const initiatePromotionPayment = async (planId) => {
                   )}
                 </div>
                 {errors.featuredImage && <div className="text-red-500 text-sm mt-1">{errors.featuredImage[0]}</div>}
+                <SkipImage show={featured && imageErrors.featuredImage} onSkip={() => setImageError("featuredImage")} />
 
                 <input
                   id="featuredInput"
@@ -909,6 +924,7 @@ const initiatePromotionPayment = async (planId) => {
                   />
                 </div>
                 {errors.photos && <div className="text-red-500 text-sm mt-1">{errors.photos[0]}</div>}
+                <SkipImage show={imageErrors.photos} onSkip={() => setImageError("photos")} />
               </div>
             </div>
           )}
@@ -955,6 +971,13 @@ const initiatePromotionPayment = async (planId) => {
                 </div>
               )}
             </div>
+          )}
+
+          {step === 3 && (
+            <PublishErrors
+              errors={publishErrors}
+              onFix={publishErrors?.general ? undefined : () => showErrors(publishErrors)}
+            />
           )}
 
           <div className="mt-6">

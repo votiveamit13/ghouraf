@@ -1558,20 +1558,20 @@ const handleSubmit = async (e) => {
               value={formData.description || ""}
               onChange={handleChange}
               className={`${inputClass} resize-none ${errors.description ? errorClass : ''}`}
-              placeholder="Please write about yourself..."
+              placeholder="Tell others about yourself, your lifestyle, and your interests."
             />
           </Field>
         </div>
 
         <div className="md:col-span-2">
-          <Field label="Buddy Up (additional description)">
+          <Field label="Who I'd Like to Team Up With">
             <textarea
               name="buddyDescription"
               rows={4}
               value={formData.buddyDescription || ""}
               onChange={handleChange}
               className={`${inputClass} resize-none`}
-              placeholder="Enter your description..."
+              placeholder="Describe the people you'd like to meet and the interests, activities, or goals you'd like to have in common."
             />
           </Field>
         </div>

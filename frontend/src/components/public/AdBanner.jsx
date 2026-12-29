@@ -62,11 +62,14 @@ export default function AdBanner({ ad }) {
 
                 </div>
                 <div>
-                    <img
-                        src={ad.image}
-                        alt={ad.title}
-                        className="w-full h-auto max-h-[420px] object-contain rounded-md border"
-                    />
+                    <picture>
+                        {ad.mobileImage && <source media="(max-width: 767px)" srcSet={ad.mobileImage} />}
+                        <img
+                            src={ad.image}
+                            alt={ad.title}
+                            className="w-full h-auto max-h-[420px] object-contain rounded-md border"
+                        />
+                    </picture>
                 </div>
             </a>
         </div>

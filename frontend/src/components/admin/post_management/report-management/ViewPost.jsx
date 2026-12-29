@@ -50,7 +50,7 @@ export default function ViewPostModal({ show, report, onClose }) {
       {renderField("Age Range", `${post.minAge || "?"} - ${post.maxAge || "?"}`)}
       {renderField("Occupation Preference", post.occupationPreference)}
       {renderField("Description", post.description)}
-      {renderField("Buddy Description", post.buddyDescription)}
+      {renderField("Who I'd Like to Team Up With", post.buddyDescription)}
       {renderField("Smokes", post.smoke ? "Yes" : "No")}
       {renderField("Pets", post.pets ? "Yes" : "No")}
       {renderField("Status", post.status)}

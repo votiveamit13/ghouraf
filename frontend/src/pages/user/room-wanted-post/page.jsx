@@ -3,6 +3,7 @@ import { FaArrowRightLong, FaArrowLeftLong } from "react-icons/fa6";
 import { Country, State, City } from "country-state-city";
 import locales from "locale-codes";
 import { toast } from "react-toastify";
+import { PublishErrors, SkipImage } from "components/user/PublishErrors";
 import { FaTimes } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "context/AuthContext";
@@ -47,6 +48,8 @@ export default function RoomWantedAd() {
     });
     const [images, setImages] = useState([]);
     const [errors, setErrors] = useState({});
+    const [imageError, setImageError] = useState();
+    const [publishErrors, setPublishErrors] = useState(null);
     const focusFirstError = useErrorFocus();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const countries = Country.getAllCountries();
@@ -103,6 +106,11 @@ export default function RoomWantedAd() {
 
 
 
+    const showImageError = (error) => {
+        setImageError(error);
+        setErrors((prev) => ({ ...prev, photos: error }));
+    };
+
     const handleImageChange = async (e) => {
         const files = Array.from(e.target.files);
         e.target.value = "";
@@ -110,15 +118,18 @@ export default function RoomWantedAd() {
 
         const { valid, error } = await checkImages(files);
         setImages((prev) => [...prev, ...valid]);
-        setErrors((prev) => ({ ...prev, photos: error }));
+        showImageError(error);
+        // The check may finish after a quick click on Preview.
+        if (error) setIsPreview(false);
     };
 
     const handleRemoveImage = (index) => {
         setImages((prev) => prev.filter((_, i) => i !== index));
     };
 
-    // Errors belong next to their fields, so leave the preview to show them.
+    // Leaves the preview and shows the errors next to their fields.
     const showErrors = (fieldErrors) => {
+        setPublishErrors(null);
         setErrors(fieldErrors);
         setIsPreview(false);
         focusFirstError(fieldErrors);
@@ -199,19 +210,21 @@ export default function RoomWantedAd() {
         //     newErrors.roommatePref = `Roommate Preference must be one of: ${allowedRoommatePrefs.join(", ")}`;
         // }
 
-        if (Object.keys(newErrors).length > 0) {
-            showErrors(newErrors);
-            return false;
-        }
-        setErrors({});
-        return true;
+        // A refused image stays an error until it is replaced or skipped.
+        if (imageError) newErrors.photos = imageError;
+
+        return newErrors;
     };
 
 
     const handlePreview = () => {
-        if (validateForm()) {
-            setIsPreview(true);
+        const validationErrors = validateForm();
+        if (Object.keys(validationErrors).length > 0) {
+            showErrors(validationErrors);
+            return;
         }
+        setErrors({});
+        setIsPreview(true);
     };
 
     useEffect(() => {
@@ -232,7 +245,9 @@ export default function RoomWantedAd() {
     }, [formData.country, formData.state, formData.city]);
 
     const handleSubmit = async () => {
-        if (!validateForm()) return;
+        const validationErrors = validateForm();
+        setPublishErrors(validationErrors);
+        if (Object.keys(validationErrors).length > 0) return;
 
         setIsSubmitting(true);
 
@@ -269,14 +284,10 @@ export default function RoomWantedAd() {
                 });
             } else {
                 const fieldErrors = getFieldErrors(data);
-                if (fieldErrors) {
-                    showErrors(fieldErrors);
-                } else {
-                    toast.error(getSubmitErrorMessage(res.status, data));
-                }
+                setPublishErrors(fieldErrors || { general: getSubmitErrorMessage(res.status, data) });
             }
         } catch (err) {
-            toast.error(getSubmitErrorMessage());
+            setPublishErrors({ general: getSubmitErrorMessage() });
             console.error(err);
         } finally {
             setIsSubmitting(false);
@@ -339,9 +350,17 @@ export default function RoomWantedAd() {
                             </div>
                         </div>
 
+                        <PublishErrors
+                            errors={publishErrors}
+                            onFix={publishErrors?.general ? undefined : () => showErrors(publishErrors)}
+                        />
+
                         <div className="flex justify-between mt-5 mb-5">
                             <button
-                                onClick={() => setIsPreview(false)}
+                                onClick={() => {
+                                    setIsPreview(false);
+                                    setPublishErrors(null);
+                                }}
                                 className="bg-gray-300 text-black font-medium px-4 py-3 rounded-[6px] flex items-center gap-2"
                             >
                                 <FaArrowLeftLong /> Back to Edit
@@ -747,6 +766,7 @@ export default function RoomWantedAd() {
                                         </span>
                                     </div>
                                     {errors.photos && <p className="text-red-500 text-sm mt-1">{errors.photos}</p>}
+                                    <SkipImage show={imageError} onSkip={() => showImageError()} />
                                     {images.length > 0 && (
                                         <div className="flex flex-wrap gap-2 mt-3">
                                             {images.map((img, i) => (

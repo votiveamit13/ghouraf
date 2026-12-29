@@ -249,7 +249,7 @@ export default function TeamUp() {
               <ConfirmationDialog
                 show={showNoPostDialog}
                 title="Team Up"
-                message="You haven’t posted any Team Up yet. Please post first. Want to post?"
+                message="Join the Team Up community! Create a post to discover people looking for roommates and explore matching opportunities. Ready to get started?"
                 onConfirm={() => navigate("/user/team-up-post")}
                 onCancel={() => { setShowNoPostDialog(false); navigate("/"); }}
               />

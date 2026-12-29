@@ -5,6 +5,7 @@ import { FaArrowLeftLong } from "react-icons/fa6";
 import axios from "axios";
 import { toast } from "react-toastify";
 import Cropper from "react-easy-crop";
+import MobileImageField from "./MobileImageField";
 
 export default function EditAd() {
   const { state } = useLocation();
@@ -20,6 +21,7 @@ export default function EditAd() {
     title: ad?.title || "",
     url: ad?.url || "",
     image: ad?.image || "",
+    mobileImage: ad?.mobileImage || "",
   });
 
   const [preview, setPreview] = useState(backendImg);
@@ -172,6 +174,11 @@ export default function EditAd() {
       if (formData.image instanceof File) {
         adData.append("image", formData.image);
       }
+      if (formData.mobileImage instanceof File) {
+        adData.append("mobileImage", formData.mobileImage);
+      } else if (!formData.mobileImage) {
+        adData.append("removeMobileImage", "true");
+      }
 
       await axios.put(`${apiUrl}admin/edit-ad/${ad._id}`, adData, {
         headers: {
@@ -289,6 +296,11 @@ export default function EditAd() {
                   </div>
                 )}
               </div>
+
+              <MobileImageField
+                value={formData.mobileImage}
+                onChange={(mobileImage) => setFormData((prev) => ({ ...prev, mobileImage }))}
+              />
 
               <div className="flex justify-end gap-3">
                 <button

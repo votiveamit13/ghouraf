@@ -1223,23 +1223,36 @@ export const handlePostAction = async (req, res) => {
 };
 
 //ad management
+const saveAdImage = (file) => {
+  fileHandler.validateExtension(file.originalname, "image");
+  return fileHandler.saveFile(file, "ads").relativePath;
+};
+
+const deleteAdImage = (imagePath) => {
+  if (!imagePath) return;
+  const filePath = imagePath.replace(/^\//, "");
+  try {
+    fs.unlinkSync(filePath);
+  } catch (e) {
+    console.warn("Old image not found:", filePath);
+  }
+};
+
 export const createAd = async (req, res) => {
   try {
     const { title, url } = req.body;
-    const file = req.file;
+    const file = req.files?.image?.[0];
+    const mobileFile = req.files?.mobileImage?.[0];
 
     if (!title || !url || !file) {
       return res.status(400).json({ message: "Title, URL, and Image are required" });
     }
 
-    fileHandler.validateExtension(file.originalname, "image");
-
-    const savedFile = fileHandler.saveFile(file, "ads");
-
     const newAd = await Ad.create({
       title,
       url,
-      image: savedFile.relativePath,
+      image: saveAdImage(file),
+      mobileImage: mobileFile ? saveAdImage(mobileFile) : "",
     });
 
     return res.status(201).json({
@@ -1255,37 +1268,29 @@ export const createAd = async (req, res) => {
 export const updateAd = async (req, res) => {
   try {
     const { id } = req.params;
-    const { title, url } = req.body;
-    const file = req.file;
+    const { title, url, removeMobileImage } = req.body;
+    const file = req.files?.image?.[0];
+    const mobileFile = req.files?.mobileImage?.[0];
 
     const ad = await Ad.findById(id);
     if (!ad) return res.status(404).json({ message: "Ad not found" });
 
-    let imagePath = ad.image;
+    const replaced = [];
 
     if (file) {
-      fileHandler.validateExtension(file.originalname, "image");
-      const savedFile = fileHandler.saveFile(file, "ads");
-
-      if (ad.image) {
-        const oldPath = ad.image.startsWith("/uploads")
-          ? ad.image.replace("/uploads", "uploads")
-          : ad.image;
-        try {
-          fs.unlinkSync(oldPath);
-        } catch (e) {
-          console.warn("Old image not found:", oldPath);
-        }
-      }
-
-      imagePath = savedFile.relativePath;
+      replaced.push(ad.image);
+      ad.image = saveAdImage(file);
+    }
+    if (mobileFile || removeMobileImage === "true") {
+      replaced.push(ad.mobileImage);
+      ad.mobileImage = mobileFile ? saveAdImage(mobileFile) : "";
     }
 
     ad.title = title || ad.title;
     ad.url = url || ad.url;
-    ad.image = imagePath;
 
     await ad.save();
+    replaced.forEach(deleteAdImage);
 
     res.status(200).json({
       message: "Ad updated successfully",
@@ -1334,11 +1339,9 @@ export const deleteAd = async (req, res) => {
       return res.status(404).json({ success: false, message: "Ad not found" });
     }
 
-    if (ad.image && fs.existsSync(`uploads/${ad.image}`)) {
-      fs.unlinkSync(`uploads/${ad.image}`);
-    }
-
     await Ad.findByIdAndDelete(id);
+    deleteAdImage(ad.image);
+    deleteAdImage(ad.mobileImage);
 
     return res.status(200).json({
       success: true,

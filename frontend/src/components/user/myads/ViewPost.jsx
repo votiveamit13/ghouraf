@@ -79,7 +79,7 @@ export default function ViewPost({ show, onClose, ad }) {
               {renderField("Pets", ad.pets ? "Yes" : "No")}
               {renderField("Language", ad.language)}
               {renderField("Description", ad.description)}
-              {renderField("Buddy Description", ad.buddyDescription)}
+              {renderField("Who I'd Like to Team Up With", ad.buddyDescription)}
               {renderField("Amenities", ad.amenities?.join(", "))}
               {renderField("Status", ad.available ? "Available" : "Unavailable")}
             </tbody>

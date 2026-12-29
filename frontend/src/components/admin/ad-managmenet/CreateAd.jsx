@@ -5,6 +5,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import { FaArrowLeftLong } from "react-icons/fa6";
 import Cropper from "react-easy-crop";
+import MobileImageField from "./MobileImageField";
 
 export default function CreateAd() {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export default function CreateAd() {
     title: "",
     url: "",
     image: "",
+    mobileImage: "",
   });
 
   const [preview, setPreview] = useState(null);
@@ -166,6 +168,7 @@ export default function CreateAd() {
       adData.append("title", formData.title);
       adData.append("url", formData.url);
       adData.append("image", formData.image);
+      if (formData.mobileImage) adData.append("mobileImage", formData.mobileImage);
 
       await axios.post(`${apiUrl}admin/create-ad`, adData, {
         headers: {
@@ -281,6 +284,11 @@ export default function CreateAd() {
                   </div>
                 )}
               </div>
+
+              <MobileImageField
+                value={formData.mobileImage}
+                onChange={(mobileImage) => setFormData((prev) => ({ ...prev, mobileImage }))}
+              />
 
               <div className="flex justify-end gap-3">
                 <button

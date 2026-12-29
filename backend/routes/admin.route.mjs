@@ -75,8 +75,12 @@ router.patch("/space/:id/promotion", adminAuth, toggleSpaceAdminPromotion);
 router.patch("/spacewanted/:id/promotion", adminAuth, toggleSpaceWantedAdminPromotion);
 router.patch("/teamup/:id/promotion", adminAuth, toggleTeamUpAdminPromotion);
 router.patch("/post-action/:postType/:id", handlePostAction);
-router.post("/create-ad", adminAuth, upload.single("image"), createAd);
-router.put("/edit-ad/:id", adminAuth, upload.single("image"), updateAd);
+const adImages = upload.fields([
+  { name: "image", maxCount: 1 },
+  { name: "mobileImage", maxCount: 1 },
+]);
+router.post("/create-ad", adminAuth, adImages, createAd);
+router.put("/edit-ad/:id", adminAuth, adImages, updateAd);
 router.get("/getAllAds", adminAuth, getAllAds);
 router.delete("/deleteAd/:id", adminAuth, deleteAd);
 router.put("/updateAdStatus/:id", adminAuth, updateAdStatus);

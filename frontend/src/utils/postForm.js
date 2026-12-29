@@ -6,6 +6,19 @@ export const IMAGE_ACCEPT = ".jpg,.jpeg,.jfif,.png,.gif,.webp";
 const IMAGE_NAME = /\.(jpe?g|jfif|png|gif|webp)$/i;
 const MAX_IMAGE_MB = 10; // Keep in step with backend/middleware/upload.mjs
 
+// Reads the real content, as the server does, because a browser can open files
+// (such as a BMP renamed to .jpg) that the server refuses.
+const hasImageContent = async (file) => {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const text = String.fromCharCode(...bytes);
+  return (
+    text.startsWith("\xFF\xD8\xFF") ||
+    text.startsWith("\x89PNG") ||
+    text.startsWith("GIF8") ||
+    (text.startsWith("RIFF") && text.slice(8) === "WEBP")
+  );
+};
+
 const canOpenImage = (file) =>
   new Promise((resolve) => {
     const url = URL.createObjectURL(file);
@@ -29,7 +42,7 @@ export const checkImages = async (files) => {
     } else if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
       const sizeMb = (Math.ceil((file.size / 1024 / 1024) * 10) / 10).toFixed(1);
       error = error || `"${file.name}" is too large (${sizeMb} MB). Please upload an image up to ${MAX_IMAGE_MB} MB.`;
-    } else if (!(await canOpenImage(file))) {
+    } else if (!(await hasImageContent(file).catch(() => false)) || !(await canOpenImage(file))) {
       error = error || `"${file.name}" is damaged or is not a real image. Please choose another image.`;
     } else {
       valid.push(file);
