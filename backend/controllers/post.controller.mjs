@@ -859,6 +859,8 @@ const PROTECTED_AD_FIELDS = [
   "photos", "featuredImage",
 ];
 
+const PHOTO_REQUIRED = "Please upload at least one photo";
+
 const pickEditableFields = (Model, body) =>
   Object.fromEntries(
     Object.keys(Model.schema.paths)
@@ -901,8 +903,15 @@ export const updateAd = async (req, res) => {
       }
     }
 
-    if (req.files?.photos && req.files.photos.length > 0) {
-      const newPhotos = req.files.photos.map(file => {
+    // upload.array() gives a list, upload.fields() gives lists by field name.
+    const photoFiles = Array.isArray(req.files) ? req.files : req.files?.photos || [];
+
+    if (postCategory === "Spacewanted" && !photoFiles.length && !req.body.existingPhotos?.length) {
+      return res.status(422).json({ success: false, message: PHOTO_REQUIRED, errors: { photos: [PHOTO_REQUIRED] } });
+    }
+
+    if (photoFiles.length > 0) {
+      const newPhotos = photoFiles.map(file => {
         fileHandler.validateExtension(file.originalname, "image");
         const saved = fileHandler.saveFile(file, "photos");
         return {
@@ -1042,14 +1051,15 @@ export const deleteAd = async (req, res) => {
 export const createSpaceWanted = async (req, res) => {
   try {
     const { error } = createSpaceWantedSchema.validate(req.body, { abortEarly: false });
-    if (error) {
-      const errors = {};
-      error.details.forEach((err) => {
-        const key = err.path.join(".");
-        if (!errors[key]) errors[key] = [];
-        errors[key].push(err.message);
-      });
-      return res.status(422).json({ success: false, message: error.details[0].message, errors });
+    const errors = {};
+    error?.details.forEach((err) => {
+      const key = err.path.join(".");
+      if (!errors[key]) errors[key] = [];
+      errors[key].push(err.message);
+    });
+    if (!req.files?.length) errors.photos = [PHOTO_REQUIRED];
+    if (Object.keys(errors).length > 0) {
+      return res.status(422).json({ success: false, message: Object.values(errors)[0][0], errors });
     }
 
     const { user } = req;

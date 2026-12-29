@@ -210,6 +210,7 @@ export default function RoomWantedAd() {
         //     newErrors.roommatePref = `Roommate Preference must be one of: ${allowedRoommatePrefs.join(", ")}`;
         // }
 
+        if (images.length === 0) newErrors.photos = "Please upload at least one photo";
         // A refused image stays an error until it is replaced or skipped.
         if (imageError) newErrors.photos = imageError;
 
@@ -766,7 +767,7 @@ export default function RoomWantedAd() {
                                         </span>
                                     </div>
                                     {errors.photos && <p className="text-red-500 text-sm mt-1">{errors.photos}</p>}
-                                    <SkipImage show={imageError} onSkip={() => showImageError()} />
+                                    <SkipImage show={images.length > 0 && imageError} onSkip={() => showImageError()} />
                                     {images.length > 0 && (
                                         <div className="flex flex-wrap gap-2 mt-3">
                                             {images.map((img, i) => (

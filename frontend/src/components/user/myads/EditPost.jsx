@@ -399,6 +399,9 @@ export default function EditPost({ show, onClose, ad, onUpdated }) {
     if (!SPACEWANTED_PETS_OPTIONS.includes(formData.pets)) {
       newErrors.pets = ["Pets must be 'Yes' or 'No'"];
     }
+    if (photos.length === 0) {
+      newErrors.photos = ["Please upload at least one photo"];
+    }
 
     console.log("Spacewanted validation errors:", newErrors);
     setErrors(newErrors);
