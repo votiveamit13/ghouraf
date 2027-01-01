@@ -250,6 +250,7 @@ export default function TeamUp() {
                 show={showNoPostDialog}
                 title="Team Up"
                 message="Join the Team Up community! Create a post to discover people looking for roommates and explore matching opportunities. Ready to get started?"
+                confirmClass="bg-[#565ABF] hover:bg-indigo-700"
                 onConfirm={() => navigate("/user/team-up-post")}
                 onCancel={() => { setShowNoPostDialog(false); navigate("/"); }}
               />

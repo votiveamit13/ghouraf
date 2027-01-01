@@ -1,7 +1,7 @@
 import React from "react";
 import Loader from "./Loader";
 
-const ConfirmationDialog = ({ show, title, message, onConfirm, onCancel, loading = false, className = "", hideConfirm = false }) => {
+const ConfirmationDialog = ({ show, title, message, onConfirm, onCancel, loading = false, className = "", hideConfirm = false, confirmClass = "bg-red-600 hover:bg-red-700" }) => {
   if (!show) return null;
 
   return (
@@ -33,7 +33,7 @@ const ConfirmationDialog = ({ show, title, message, onConfirm, onCancel, loading
           <button
             onClick={!loading ? onConfirm : undefined}
             disabled={loading}
-            className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700"
+            className={`px-4 py-2 rounded-lg text-white ${confirmClass}`}
           >
             {loading ? <Loader /> : "Confirm"}
           </button>
