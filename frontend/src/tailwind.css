@@ -68,3 +68,25 @@
 .hide-confirm-button button:last-child {
   display: none;
 }
+
+/* Admin sidebar scrollbar */
+#sidenav-main::-webkit-scrollbar {
+  width: 7px;
+}
+
+#sidenav-main::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#sidenav-main::-webkit-scrollbar-thumb {
+  background: #565ABF;
+  border-radius: 4px;
+}
+
+/* Firefox */
+@supports not selector(::-webkit-scrollbar) {
+  #sidenav-main {
+    scrollbar-width: thin;
+    scrollbar-color: #565ABF transparent;
+  }
+}
