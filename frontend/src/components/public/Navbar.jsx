@@ -53,6 +53,7 @@ export default function Navbar() {
   const [showEmailVerification, setShowEmailVerification] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
   const [loginLoading, setLoginLoading] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [registerLoading, setRegisterLoading] = useState(false);
   const location = useLocation()
   const [forgotDialog, setForgotDialog] = useState(false);
@@ -246,7 +247,7 @@ export default function Navbar() {
       const userCred = await signInWithEmailAndPassword(auth, form.email, form.password);
       const idToken = await userCred.user.getIdToken();
 
-      const res = await login(idToken);
+      const res = await login(idToken, rememberMe);
 
       if (res.emailVerified === false) {
         setPendingEmail(form.email);
@@ -329,7 +330,7 @@ export default function Navbar() {
       const result = await signInWithPopup(auth, new GoogleAuthProvider());
       const idToken = await result.user.getIdToken();
 
-      const res = await login(idToken);
+      const res = await login(idToken, rememberMe);
 
       if (res.user) {
         toast.success("Login Successful");
@@ -351,7 +352,7 @@ export default function Navbar() {
       const result = await signInWithPopup(auth, provider);
       const idToken = await result.user.getIdToken();
 
-      const res = await login(idToken);
+      const res = await login(idToken, rememberMe);
 
       if (res.user) {
         toast.success("Login Successful");
@@ -807,7 +808,12 @@ export default function Navbar() {
 
                 <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
                   <label className="flex items-center space-x-2 text-sm text-[#1C1C1E]">
-                    <input type="checkbox" className="w-4 h-4" />
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4"
+                      checked={rememberMe}
+                      onChange={(e) => setRememberMe(e.target.checked)}
+                    />
                     <span>Remember me</span>
                   </label>
                   <button
