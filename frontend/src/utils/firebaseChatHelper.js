@@ -29,6 +29,15 @@ export const getChatId = async (userId1, userId2) => {
   return newChat.id;
 };
 
+// How long after the last sign of life a user still counts as being in a chat.
+// The app reports every 30 seconds. Covers a browser closed without leaving the chat.
+const ACTIVE_CHAT_TIMEOUT = 2 * 60 * 1000;
+
+const isViewingChat = (status, chatId) =>
+  status?.currentChat === chatId &&
+  Date.now() - (status.lastSeen?.toMillis?.() || 0) < ACTIVE_CHAT_TIMEOUT;
+
+// Returns true when the receiver has this chat open, so needs no notification or email.
 export const sendMessage = async (chatId, senderId, receiverId, text, file = null, fileType = null, senderProfile = {}) => {
   let fileUrl = null;
 
@@ -55,19 +64,14 @@ export const sendMessage = async (chatId, senderId, receiverId, text, file = nul
   const chatRef = doc(db, "chats", chatId);
   
   // Only increment unread count if receiver is NOT viewing this chat
-  if (statusSnap.exists()) {
-    const { currentChat } = statusSnap.data();
-    
-    if (currentChat === chatId) {
-      // Receiver is viewing this chat - update last message but don't increment unread count
-      await updateDoc(chatRef, {
-        lastMessage: text || (fileType ? `${fileType} sent` : ""),
-        lastMessageTime: serverTimestamp(),
-        timestamp: serverTimestamp(), 
-        deletedFor: [],
-      });
-      return; // Exit early, no notification needed
-    }
+  if (isViewingChat(statusSnap.data(), chatId)) {
+    await updateDoc(chatRef, {
+      lastMessage: text || (fileType ? `${fileType} sent` : ""),
+      lastMessageTime: serverTimestamp(),
+      timestamp: serverTimestamp(), 
+      deletedFor: [],
+    });
+    return true; // Exit early, no notification needed
   }
 
   // Receiver is NOT viewing this chat - increment unread count and send notification
@@ -114,6 +118,7 @@ export const sendMessage = async (chatId, senderId, receiverId, text, file = nul
       createdAt: serverTimestamp(),
     });
   }
+  return false;
 };
 
 export const listenMessages = (chatId, callback) => {
@@ -234,6 +239,7 @@ export const setUserActiveChat = async (userId, chatId) => {
     statusRef,
     {
       currentChat: chatId || null,
+      lastSeen: serverTimestamp(),
     },
     { merge: true }
   );

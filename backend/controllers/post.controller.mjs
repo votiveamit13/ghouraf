@@ -374,7 +374,7 @@ export const getSpaceTeamUps = async (req, res) => {
   try {
     const { id } = req.params;
     const teamUps = await SpaceTeamUps.find({ postId: id, interested: true })
-      .populate("userId", "profile email");
+      .populate("userId", "profile.firstName profile.lastName profile.photo");
 
     res.json({ success: true, data: teamUps });
   } catch (err) {

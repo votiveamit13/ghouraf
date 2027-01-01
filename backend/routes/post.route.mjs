@@ -32,7 +32,7 @@ router.post(
 router.get("/spaces", getSpaces);
 router.get("/spaces/:id", getSpaceById);
 router.post("/space/:id/teamup", auth, requestTeamUp);
-router.get("/space/:id/teamups", getSpaceTeamUps);
+router.get("/space/:id/teamups", auth, getSpaceTeamUps);
 router.delete("/space/:id/teamup", auth, removeTeamUp);
 router.post("/createteamup", auth, upload.array("photos"), validate(createTeamUpSchema), createTeamUp);
 router.get("/teamups", getTeamUps);

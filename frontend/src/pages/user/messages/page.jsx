@@ -18,7 +18,7 @@ import {
   markChatNotificationsAsRead,
   clearUserActiveChat
 } from "utils/firebaseChatHelper";
-import { doc, getDoc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../../../firebase";
 import defaultImage from "assets/img/ghouraf/default-avatar.png";
 import Loader from "components/common/Loader";
@@ -248,18 +248,11 @@ export default function Messages() {
     setSending(true);
 
     try {
-      await sendMessage(chatId, user._id, receiverId, messageText, null, null, {
+      const receiverIsInsideChat = await sendMessage(chatId, user._id, receiverId, messageText, null, null, {
         firstName: user.profile?.firstName,
         lastName: user.profile?.lastName,
         photo: user.profile?.photo,
       });
-
-      const receiverStatusRef = doc(db, "userStatus", receiverId);
-      const receiverStatusSnap = await getDoc(receiverStatusRef);
-
-      const receiverIsInsideChat =
-        receiverStatusSnap.exists() &&
-        receiverStatusSnap.data().activeChatId === chatId;
 
       if (!receiverIsInsideChat) {
         const receiver = userMap[receiverId];

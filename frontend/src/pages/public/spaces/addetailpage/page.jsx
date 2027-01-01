@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "preline/preline";
 import defaultImage from "assets/img/ghouraf/default-avatar.png";
 import { MdKeyboardArrowLeft, MdKeyboardArrowRight } from "react-icons/md";
@@ -15,6 +15,8 @@ import { useAuth } from "context/AuthContext";
 import { getChatId } from "utils/firebaseChatHelper";
 import { toast } from "react-toastify";
 import ReportAdDialog from "components/common/ReportAdDialog";
+import ConfirmationDialog from "components/common/ConfirmationDialog";
+import { getAuthToken } from "utils/postForm";
 import ImageLightbox from "components/common/ImageLightbox";
 
 export default function DetailPage({ targetUserId }) {
@@ -22,6 +24,7 @@ export default function DetailPage({ targetUserId }) {
   const apiUrl = process.env.REACT_APP_API_URL;
   const [space, setSpace] = useState(null);
   const [showTeamUp, setShowTeamUp] = useState(false);
+  const [showLoginDialog, setShowLoginDialog] = useState(false);
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const { user, token } = useAuth();
@@ -158,26 +161,28 @@ export default function DetailPage({ targetUserId }) {
     };
   }, [space]);
 
-  useEffect(() => {
-    if (!id) return;
-
-    const fetchTeamUps = async () => {
-      try {
-        const res = await fetch(`${apiUrl}space/${id}/teamups`);
-        const data = await res.json();
-        if (data.success) setTeamUps(data.data);
-      } catch (err) {
-        console.error(err);
-      }
-    };
-
-    fetchTeamUps();
+  const fetchTeamUps = useCallback(async () => {
+    try {
+      const res = await fetch(`${apiUrl}space/${id}/teamups`, {
+        headers: { Authorization: `Bearer ${await getAuthToken()}` },
+      });
+      const data = await res.json();
+      if (data.success) setTeamUps(data.data);
+    } catch (err) {
+      console.error(err);
+    }
   }, [id, apiUrl]);
+
+  // Only logged in users can see who asked to team up.
+  useEffect(() => {
+    if (id && userId) fetchTeamUps();
+    else setTeamUps([]);
+  }, [id, userId, fetchTeamUps]);
 
   const handleTeamUpRequest = async () => {
     if (!userId) {
-      toast.warning("Please login first.");
       setShowTeamUp(false);
+      setShowLoginDialog(true);
       return;
     }
 
@@ -188,7 +193,7 @@ export default function DetailPage({ targetUserId }) {
       const res = await fetch(`${apiUrl}space/${id}/teamup`, {
         method,
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${await getAuthToken()}`,
         },
       });
 
@@ -200,9 +205,7 @@ export default function DetailPage({ targetUserId }) {
           toast.info("Removed your request.");
         } else {
           toast.success("Added in Team Up list!");
-          const refetch = await fetch(`${apiUrl}space/${id}/teamups`);
-          const refetchData = await refetch.json();
-          if (refetchData.success) setTeamUps(refetchData.data);
+          await fetchTeamUps();
         }
       } else {
         toast.error(data.message || "Failed to process request");
@@ -529,7 +532,7 @@ export default function DetailPage({ targetUserId }) {
 
           <button
             className="bg-[#565ABF] text-white font-semibold mt-5 py-3 px-4 rounded-[12px] mb-6 lg:mb-0"
-            onClick={() => setShowTeamUp(true)}
+            onClick={() => (user ? setShowTeamUp(true) : setShowLoginDialog(true))}
           >
             Request to Team Up
           </button>
@@ -537,7 +540,16 @@ export default function DetailPage({ targetUserId }) {
         </div>
       </div>
 
-      {showTeamUp && (
+      <ConfirmationDialog
+        className="navbar-confirm-dialog"
+        show={showLoginDialog}
+        title="Team Up"
+        message="Please login or create an account to view and request to team up."
+        onConfirm={() => { }}
+        onCancel={() => setShowLoginDialog(false)}
+      />
+
+      {showTeamUp && user && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-3">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl relative">
             <div className="flex relative justify-center items-center border-b px-5 py-3 bg-[#565ABF] rounded-t-lg">
